@@ -1,0 +1,74 @@
+// ---------- Online-Verbindung ----------
+// Zwei Wege mit derselben Schnittstelle: presence(patch), peers(), leave().
+// 1. "room" von Claude, wenn die Seite dort läuft. 2. PeerJS (WebRTC), wenn die Datei woanders gehostet ist.
+const Net = (() => {
+  let room = null, state = 'wait', onState = () => {};
+  const inClaude = !!(window.claude && window.claude.use);
+  const set = s => { state = s; onState(); };
+  if (inClaude) {
+    window.claude.use('room').then(r => { room = r; if (!r) return set('none'); r.onPeers(() => onState(), () => set('none')); set('ok'); }, () => set('none'));
+  } else state = 'ok';
+
+  async function claudeRoom(code) {
+    const r = await room.join('kk-' + code.toLowerCase()); let alive = true;
+    const bad = () => { alive = false; };
+    r.onPeers(() => {}, bad);
+    return { presence: p => { r.presence(p).catch(() => {}); }, ok: () => alive && r.connected(), dead: () => !alive,
+      peers: () => r.peers().filter(p => !p.sameTab && p.kind === 'viewer').map(p => ({ d: p.presence, at: p.updatedAt })), leave: () => r.leave().catch(() => {}) };
+  }
+
+  let lib = null;
+  const loadPeer = () => lib || (lib = new Promise((ok, no) => {
+    const load = (src, fail) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = fail; document.head.append(s); };
+    load('peerjs.min.js', () => load('https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js', () => { lib = null; no(new Error('net')); }));
+  }));
+  async function peerRoom(code, create) {
+    await loadPeer();
+    const id = 'kettenkrach-v1-' + code.toLowerCase(), mine = {}, seen = new Map(); let peer, conn = null, conns = new Map(), closed = false, dirty = false, up = false, was = false, hid = 0;
+    const note = (k, d) => { if (!d || typeof d !== 'object') return; const j = JSON.stringify(d); if (j.length > 6000) return; const o = seen.get(k); if (!o || o.j !== j) seen.set(k, { j, d, at: Date.now() }); };
+    const send = (c, m) => { try { if (c && c.open) c.send(m); } catch (e) {} };
+    const timer = setInterval(() => {
+      if (!dirty) return; dirty = false;
+      if (create) { const all = [['host', mine], ...[...seen].map(([k, v]) => [k, v.d])]; for (const [k, c] of conns) send(c, { all, you: k }); }
+      else send(conn, { me: mine });
+    }, 90);
+    function dial() {
+      if (closed) return; const c = conn = peer.connect(id, { reliable: true, serialization: 'json' });
+      c.on('open', () => { up = true; dirty = true; });
+      c.on('data', m => { if (!m || !Array.isArray(m.all)) return; const keep = new Set(); for (const [k, d] of m.all.slice(0, 16)) if (k !== m.you) { note(k, d); keep.add(k); } for (const k of [...seen.keys()]) if (!keep.has(k)) seen.delete(k); });
+      const again = () => { if (conn !== c || closed) return; conn = null; up = false; setTimeout(dial, 1500); }; c.retry = again;
+      c.on('close', again); c.on('error', again); setTimeout(() => { if (!c.open) { c.close(); again(); } }, 9000);
+    }
+    await new Promise((ok, no) => {
+      let tries = 0;
+      const open = () => {
+        peer = create ? new Peer(id) : new Peer();
+        peer.on('open', () => { if (create) { up = was = true; ok(); } else { dial(); const t0 = Date.now(), w = setInterval(() => { if (up) { clearInterval(w); ok(); } else if (Date.now() - t0 > 45000) { clearInterval(w); no(new Error('nobody')); } }, 150); } });
+        peer.on('disconnected', () => { if (!closed && !peer.destroyed) setTimeout(() => { try { peer.reconnect(); } catch (e) {} }, 1500); });
+        peer.on('error', e => {
+          if (e.type === 'unavailable-id' && create && !was && tries++ < 28) { peer.destroy(); return setTimeout(open, 2500); } // nach Neuladen ist der Name kurz belegt
+          if (e.type === 'peer-unavailable') { if (conn && conn.retry) conn.retry(); return; } // Gastgeber ist kurz weg, weiter versuchen
+          if (!up && !was) no(new Error('net'));
+        });
+        peer.on('connection', c => {
+          if (conns.size >= 11) return c.close(); conns.set(c.peer, c);
+          c.on('open', () => { dirty = true; }); c.on('data', m => { if (m && m.me) { note(c.peer, m.me); dirty = true; } });
+          c.on('close', () => { if (conns.get(c.peer) === c) { conns.delete(c.peer); seen.delete(c.peer); dirty = true; } });
+        });
+      };
+      open();
+    }).catch(e => { closed = true; clearInterval(timer); if (peer) peer.destroy(); throw e; });
+    // Nach dem Wechsel in eine andere App (Link verschicken) die Anmeldung erneuern
+    const vis = () => { if (document.hidden) hid = Date.now(); else if (!closed && hid && Date.now() - hid > 4000) { hid = 0; dirty = true; try { if (!peer.disconnected) peer.disconnect(); else peer.reconnect(); } catch (e) {} } };
+    document.addEventListener('visibilitychange', vis);
+    return { presence: p => { for (const k in p) if (p[k] === null) delete mine[k]; else mine[k] = p[k]; dirty = true; }, ok: () => up, dead: () => false,
+      peers: () => [...seen.values()].map(v => ({ d: v.d, at: v.at })), leave: () => { closed = true; document.removeEventListener('visibilitychange', vis); clearInterval(timer); peer.destroy(); } };
+  }
+  return {
+    inClaude, state: () => state, onState: f => { onState = f; },
+    join: (code, create) => inClaude ? claudeRoom(code) : peerRoom(code, create),
+    announce: o => { if (room) room.presence({ open: o }).catch(() => {}); },
+    openGames: () => !room ? [] : room.peers().filter(p => !p.sameTab && p.presence.open && typeof p.presence.open === 'object').map(p => p.presence.open)
+      .filter(o => /^[A-Z]{4}$/.test(o.c)).map(o => ({ c: o.c, n: Number(o.n) || 1, nm: String(o.nm || '').slice(0, 14) }))
+  };
+})();
