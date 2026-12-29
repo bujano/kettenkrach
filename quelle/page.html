@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Kettenkrach</title>
-<meta name="claude:search" content="Rundenbasiertes Artilleriespiel für 2 bis 6 Spieler auf dem Handy. Bunte Tier-Panzer beschießen sich auf zerstörbaren Hügeln, man stellt Winkel und Kraft per Finger ein und beachtet den Wind. Online mit Raum-Code, zu mehreren an einem Handy oder gegen den Computer. Genre: Tank-Artillery, Panzerspiel, ähnlich wie Scorched Earth.">
+<meta name="claude:search" content="Rundenbasiertes Artilleriespiel für 2 bis 6 Spieler auf dem Handy. Mit 26 Waffen, Leveln und Upgrades. Bunte Tier-Panzer beschießen sich auf zerstörbaren Hügeln, man stellt Winkel und Kraft per Finger ein und beachtet den Wind. Online mit Raum-Code, zu mehreren an einem Handy oder gegen den Computer. Genre: Tank-Artillery, Panzerspiel, ähnlich wie Scorched Earth.">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta property="og:title" content="Kettenkrach">
@@ -38,6 +38,7 @@
   <section id="menu">
     <h1>Kettenkrach</h1>
     <div class="card" id="home">
+      <button id="bShop"><span class="lv" id="sL">1</span><span class="mid"><b>Werkstatt</b><u><s id="sB"></s></u></span><span class="nut"><svg viewBox="0 0 24 24"><path d="M12 1.500l9 5.200v10.600l-9 5.200-9-5.200V6.700Z" fill="#7d8b97"/><circle cx="12" cy="12" r="4.200" fill="#fff4dd"/></svg><b id="sS">0</b></span></button>
       <label for="nm">Dein Name</label><input id="nm" maxlength="14" autocomplete="off" placeholder="Name eintippen">
       <div id="kinds" role="radiogroup" aria-label="Dein Panzer"></div>
       <div id="back"></div>
@@ -62,6 +63,15 @@
       <button class="big hot" id="bStart">Los geht's</button>
       <p id="lmsg" class="msg" role="status"></p>
     </div>
+    <div class="card" id="shop" hidden>
+      <header><h2>Werkstatt</h2><button class="x" data-home aria-label="Zurück">×</button></header>
+      <div class="lvl"><div id="big"></div><div><b id="hL"></b><u><s id="hB"></s></u><small id="hN"></small><small id="hS" class="coin"></small></div></div>
+      <p class="msg" id="hX"></p>
+      <ul id="ups"></ul>
+      <h3>Kopfschmuck</h3><div id="hats"></div>
+      <h3>Spielstand</h3><p class="msg" id="cT"></p>
+      <div id="cloud"><output id="cC"></output><button id="cCopy">Code kopieren</button><label for="cIn">Anderen Spielstand laden</label><div class="row"><input id="cIn" placeholder="Code eingeben" autocomplete="off" autocapitalize="characters" spellcheck="false"><button id="cLoad">Laden</button></div><p class="msg" id="cM" role="status"></p></div>
+    </div>
     <div class="card" id="help" hidden>
       <header><h2>So geht's</h2><button class="x" data-home aria-label="Zurück">×</button></header>
       <ol>
@@ -71,11 +81,13 @@
         <li>Pro Zug darfst du ein Stück fahren. Kisten bringen Waffen oder Reparatur, wenn du sie überfährst oder triffst.</li>
         <li>Zwei Finger zoomen, die kleine Karte oben springt zu jeder Stelle.</li>
         <li>Ab Runde 9 zählt jeder Treffer doppelt.</li>
+        <li>Jede Runde bringt Punkte und Schrauben. Neue Level schalten Waffen und Kopfschmuck frei, Schrauben kaufen Upgrades in der Werkstatt.</li>
+        <li>Bei einer fairen Runde haben alle dieselben Waffen und keine Upgrades.</li>
       </ol>
       <button class="big hot" data-home>Alles klar</button>
     </div>
   </section>
-  <section id="end" class="over" hidden><div class="card"><h2 id="eT"></h2><ol id="eL"></ol><p id="eM" class="msg"></p><button class="big hot" id="bAgain">Revanche</button><button class="big calm" id="bOut">Zum Menü</button></div></section>
+  <section id="end" class="over" hidden><div class="card"><h2 id="eT"></h2><ol id="eL"></ol><div id="eX" hidden><b id="xT"></b><u><s id="xB"></s></u><small id="xG"></small><small id="xN"></small></div><p id="eM" class="msg"></p><button class="big hot" id="bAgain">Revanche</button><button class="big calm" id="bOut">Zum Menü</button></div></section>
   <section id="pause" class="over" hidden><div class="card"><header><h2>Pause</h2><button class="x" data-close aria-label="Schließen">×</button></header><p class="msg" id="pMsg"></p><button class="big" id="bSnd"></button><button class="big calm" id="bQuit">Spiel verlassen</button></div></section>
 </main>
 <script>

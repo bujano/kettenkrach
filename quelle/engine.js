@@ -2,7 +2,7 @@
 // Läuft auf jedem Handy identisch: nur + - * / sqrt und eigener Zufall,
 // kein Math.sin/cos/random. Online werden deshalb nur die Züge übertragen.
 const E = (() => {
-  const PI = 3.141592653589793, FLOOR = 985, R = 18, G = 0.12, V = 0.13;
+  const PI = 3.141592653589793, FLOOR = 985, R = 18, G = 0.12, V = 0.13, MOON = 0.62, BACK = 0.015;
   function sin(x) {
     x = x % (2 * PI); if (x > PI) x -= 2 * PI; if (x < -PI) x += 2 * PI;
     if (x > PI / 2) x = PI - x; if (x < -PI / 2) x = -PI - x;
@@ -31,17 +31,38 @@ const E = (() => {
     { k: 'big', name: 'Dicke Berta', txt: 'Riesiger Krater. Abstand halten!', n: 1, r: 108, d: 52 },
     { k: 'dirt', name: 'Erdhaufen', txt: 'Schüttet einen Hügel als Deckung auf.', n: 1, r: 74, d: 6 },
     { k: 'tele', name: 'Hopptor', txt: 'Du landest dort, wo die Kugel einschlägt.', n: 1, r: 0, d: 0 },
-    { k: 'heal', name: 'Flickzeug', txt: 'Repariert 35 Punkte statt zu schießen.', n: 1, r: 0, d: 0 }
+    { k: 'heal', name: 'Flickzeug', txt: 'Repariert 35 Punkte statt zu schießen.', n: 1, r: 0, d: 0 },
+    // lv = ab diesem Level im Startvorrat, Kisten können sie immer enthalten
+    { k: 'wave', name: 'Bebenwelle', txt: 'Zwei Erdstöße rasen links und rechts am Boden entlang.', n: 1, r: 22, d: 10, lv: 2 },
+    { k: 'boomer', name: 'Rückkehrer', txt: 'Dreht im Flug um und trifft hinter Bergen.', n: 2, r: 46, d: 34, lv: 3 },
+    { k: 'frost', name: 'Frostkugel', txt: 'Getroffene Panzer können im nächsten Zug nicht fahren.', n: 1, r: 54, d: 24, lv: 4 },
+    { k: 'shield', name: 'Blasenschild', txt: 'Fängt die nächsten 45 Schadenspunkte ab.', n: 1, r: 0, d: 0, lv: 5 },
+    { k: 'nail', name: 'Nadelkissen', txt: 'Platzt beim Aufprall und schleudert zehn Nadeln hoch.', n: 1, r: 20, d: 10, lv: 6 },
+    { k: 'mine', name: 'Schlummermine', txt: 'Bleibt liegen und schläft, bis jemand zu nah kommt.', n: 2, r: 54, d: 40, lv: 7 },
+    { k: 'magnet', name: 'Zugmagnet', txt: 'Zieht alle Panzer in der Nähe heran, dann knallt es.', n: 1, r: 58, d: 34, lv: 8 },
+    { k: 'hive', name: 'Bienenkorb', txt: 'Lässt sechs wütende Blechbienen frei.', n: 1, r: 18, d: 9, lv: 9 },
+    { k: 'chain', name: 'Blitzkette', txt: 'Der Funke springt auf bis zu drei Panzer über.', n: 1, r: 26, d: 28, lv: 10 },
+    { k: 'swap', name: 'Platztausch', txt: 'Tauscht dich mit dem Panzer am Einschlag.', n: 1, r: 0, d: 0, lv: 11 },
+    { k: 'moon', name: 'Mondbrocken', txt: 'Schwebt gemächlich heran und schlägt gewaltig ein.', n: 1, r: 86, d: 46, lv: 12 },
+    { k: 'sun', name: 'Sonnenbrenner', txt: 'Brennt von oben ein tiefes Loch in den Boden.', n: 1, r: 30, d: 48, lv: 14 }
   ];
+  // Upgrades, je Stufe 0 bis 5
+  const UPS = [
+    { k: 'hull', name: 'Panzerplatten', txt: '+4 Lebenspunkte je Stufe' }, { k: 'motor', name: 'Motor', txt: '+14 Fahrstrecke je Stufe' },
+    { k: 'punch', name: 'Ladekammer', txt: '+3 % Schaden je Stufe' }, { k: 'ammo', name: 'Munitionskiste', txt: 'Je Stufe doppelte Munition für eine weitere Waffe' },
+    { k: 'spring', name: 'Federung', txt: '-15 % Sturz- und Eigenschaden je Stufe' }
+  ], EXTRA = [1, 5, 4, 2, 7];
   const MAPS = [
     { name: 'Rhabarberhügel', amp: [95, 45, 14], f: [2.2, 5, 13] },
     { name: 'Gletscherkante', amp: [70, 85, 22], f: [1.4, 4, 9] },
     { name: 'Nachtjahrmarkt', amp: [120, 30, 8], f: [3, 6, 15] },
-    { name: 'Kupferschlucht', amp: [150, 70, 18], f: [1.6, 3.6, 11] }
+    { name: 'Kupferschlucht', amp: [150, 70, 18], f: [1.6, 3.6, 11] },
+    { name: 'Pilzmoor', amp: [80, 60, 10], f: [2.6, 4.2, 9] },
+    { name: 'Vulkankrater', amp: [130, 60, 26], f: [2, 5.5, 14] }
   ];
   function create(g) {
     const n = g.seats.length, W = 1100 + n * 150;
-    const S = { r: g.seed | 0, W, top: new Float64Array(W + 1), tanks: [], act: 0, turn: 0, round: 1, wind: 0, shots: [], fires: [], queue: [], crate: null, phase: 'aim', t: 0, quiet: 0, win: null, ev: [], teams: !!g.tm };
+    const S = { r: g.seed | 0, W, top: new Float64Array(W + 1), tanks: [], act: 0, turn: 0, round: 1, wind: 0, shots: [], fires: [], queue: [], mines: [], crate: null, phase: 'aim', t: 0, quiet: 0, win: null, ev: [], teams: !!g.tm };
     const m = MAPS[g.map] || MAPS[0], ph = [rnd(S) * 6, rnd(S) * 6, rnd(S) * 6], k = 0.85 + rnd(S) * .3;
     for (let x = 0; x <= W; x++) {
       let y = 660;
@@ -55,7 +76,8 @@ const E = (() => {
       for (let c = x - 60; c <= x + 60; c++) if (c >= 0 && c <= W) {
         const d = Math.abs(c - x), w = d < 28 ? 1 : (60 - d) / 32; S.top[c] = S.top[c] * (1 - w) + h * w;
       }
-      S.tanks.push({ i, team: g.tm ? i % 2 : i, x, y: h, vy: 0, hp: 100, ang: x < W / 2 ? 55 : 125, pow: 60, alive: true, dmg: 0, kills: 0, out: 0, am: WEAPONS.map(w => w.n) });
+      const q = g.seats[i], u = q.u || [0, 0, 0, 0, 0], lv = q.lv || 1, mx = 100 + 4 * u[0];
+      S.tanks.push({ i, team: g.tm ? i % 2 : i, x, y: h, vy: 0, hp: mx, mx, sh: 0, ice: 0, fuel: 100 + 14 * u[1], u, ang: x < W / 2 ? 55 : 125, pow: 60, alive: true, dmg: 0, kills: 0, out: 0, am: WEAPONS.map((w, j) => (w.lv || 1) > lv ? 0 : w.n < 0 ? -1 : w.n + (EXTRA.indexOf(j) >= 0 && EXTRA.indexOf(j) < u[3] ? w.n : 0)) });
     }
     S.base = Float64Array.from(S.top); newWind(S); return S;
   }
@@ -65,21 +87,25 @@ const E = (() => {
   function dec(S, s) {
     if (typeof s !== 'string' || s === '-') return null;
     const v = s.split(',').map(Number); if (v.length !== 4 || v.some(n => !Number.isInteger(n))) return null;
-    const T = S.tanks[S.act]; let w = clamp(v[0], 0, WEAPONS.length - 1); if (!T.am[w]) w = 0;
-    return { w, a: clamp(v[1], -45, 225), p: clamp(v[2], 5, 100), x: clamp(clamp(v[3], Math.round(T.x) - 130, Math.round(T.x) + 130), 20, S.W - 20) };
+    const T = S.tanks[S.act]; let w = clamp(v[0], 0, WEAPONS.length - 1); if (!T.am[w]) w = 0; const far = T.ice ? 0 : T.fuel + 20;
+    return { w, a: clamp(v[1], -45, 225), p: clamp(v[2], 5, 100), x: clamp(clamp(v[3], Math.round(T.x) - far, Math.round(T.x) + far), 20, S.W - 20) };
   }
   const muzzle = (T, a) => ({ x: T.x + cos(rad(a)) * 30, y: T.y - 21 - sin(rad(a)) * 30 });
   function act(S, s) {
     if (S.phase !== 'aim') return;
     const a = dec(S, s), T = S.tanks[S.act]; S.phase = 'run'; S.t = 0; S.quiet = 0; S.last = null;
     if (!a) { S.ev.push({ e: 'skip', x: T.x, y: T.y }); return; }
-    const from = T.x; T.x = a.x; T.y = gy(S, a.x); T.ang = a.a; T.pow = a.p; S.last = a;
+    const from = T.x; let bump = null;
+    for (const m of S.mines) if (m.x > Math.min(from, a.x) - 20 && m.x < Math.max(from, a.x) + 20 && Math.abs(m.x - from) > 20 && (!bump || Math.abs(m.x - from) < Math.abs(bump.x - from))) bump = m;
+    if (bump) a.x = clamp(Math.round(bump.x), 20, S.W - 20); // die Mine stoppt die Fahrt
+    T.x = a.x; T.y = gy(S, a.x); T.ice = 0; T.ang = a.a; T.pow = a.p; S.last = a;
     const C = S.crate;
     if (C && C.x > Math.min(from, T.x) - 24 && C.x < Math.max(from, T.x) + 24 && Math.abs(C.y - gy(S, C.x)) < 5) grab(S, T);
     const w = WEAPONS[a.w]; if (T.am[a.w] > 0) T.am[a.w]--;
-    const m = muzzle(T, a.a), sp = a.p * V;
-    const sh = d => S.shots.push({ k: w.k, w: a.w, x: m.x, y: m.y, vx: cos(rad(a.a + d)) * sp, vy: -sin(rad(a.a + d)) * sp, o: S.act, age: 0, n: 3, st: 0 });
-    if (w.k === 'heal') { T.hp = Math.min(100, T.hp + 35); S.ev.push({ e: 'heal', x: T.x, y: T.y }); return; }
+    const m = muzzle(T, a.a), sp = a.p * V * (w.k === 'moon' ? MOON : 1);
+    const sh = d => S.shots.push({ k: w.k, w: a.w, x: m.x, y: m.y, vx: cos(rad(a.a + d)) * sp, vy: -sin(rad(a.a + d)) * sp, o: S.act, age: 0, n: 3, st: 0, ax: w.k === 'boomer' ? -cos(rad(a.a + d)) * sp * BACK : 0 });
+    if (w.k === 'shield') { T.sh = Math.min(70, T.sh + 45); S.ev.push({ e: 'shield', x: T.x, y: T.y }); return; }
+    if (w.k === 'heal') { T.hp = Math.min(T.mx, T.hp + 35); S.ev.push({ e: 'heal', x: T.x, y: T.y }); return; }
     S.ev.push({ e: 'shot', x: m.x, y: m.y, a: a.a, k: w.k });
     if (w.k === 'beam') return beam(S, T, a.a, m, w);
     if (w.k === 'tri') { sh(-5); sh(0); sh(5); } else sh(0);
@@ -96,15 +122,17 @@ const E = (() => {
     if (y > gy(S, x) - 6 && x > 0 && x < S.W) boom(S, x, y, 26, 8, S.act);
   }
   const near = (T, x, y, r) => { const a = T.x - x, b = T.y - 13 - y; return a * a + b * b < r * r; };
-  function hurt(S, T, d, o) {
-    if (!T.alive) return; if (S.round > 8) d *= 2; d = Math.min(T.hp, Math.max(1, Math.round(d)));
-    T.hp -= d; const O = S.tanks[o]; if (O && O.team !== T.team) O.dmg += d;
+  function hurt(S, T, d, o, fall) {
+    if (!T.alive) return; const O = S.tanks[o]; if (S.round > 8) d *= 2;
+    if (o === T.i || fall) d *= 1 - .15 * T.u[4]; if (O && o !== T.i && !fall) d *= 1 + .03 * O.u[2];
+    d = Math.max(1, Math.round(d)); if (T.sh > 0) { const b = Math.min(T.sh, d); T.sh -= b; d -= b; S.ev.push({ e: 'block', x: T.x, y: T.y, d: b }); if (d < 1) return; }
+    d = Math.min(T.hp, d); T.hp -= d; if (O && O.team !== T.team) O.dmg += d;
     S.ev.push({ e: 'hurt', i: T.i, x: T.x, y: T.y, d });
     if (T.hp <= 0) { T.alive = false; T.out = S.turn + 1; if (O && O.team !== T.team) O.kills++; S.queue.push({ at: S.t + 35, x: T.x, y: T.y - 10, k: 'death', o }); }
   }
   function grab(S, T) {
     const C = S.crate; if (!C) return; S.crate = null;
-    if (C.k < 0) { T.hp = Math.min(100, T.hp + 25); } else T.am[C.k]++;
+    if (C.k < 0) { T.hp = Math.min(T.mx, T.hp + 25); } else T.am[C.k]++;
     S.ev.push({ e: 'grab', x: C.x, y: C.y, k: C.k, i: T.i });
   }
   function crater(S, x, y, r) {
@@ -118,6 +146,7 @@ const E = (() => {
       const a = T.x - x, b = T.y - 13 - y, l = Math.sqrt(a * a + b * b);
       if (l < r + 15) hurt(S, T, d * (1 - .65 * Math.max(0, l - 20) / (r + 1)), o);
     }
+    for (const m of S.mines) if (!m.on && (m.x - x) * (m.x - x) + (m.y - y) * (m.y - y) < (r + 8) * (r + 8)) m.on = S.t + 8;
     const C = S.crate, O = S.tanks[o];
     if (C && O && O.alive && (C.x - x) * (C.x - x) + (C.y - 10 - y) * (C.y - 10 - y) < (r + 16) * (r + 16)) grab(S, O);
   }
@@ -136,6 +165,28 @@ const E = (() => {
     } else if (s.k === 'fire') {
       boom(S, s.x, s.y, w.r, w.d, s.o);
       for (let i = 0; i < 16; i++) S.fires.push({ x: s.x, y: s.y - 12, vx: (rnd(S) - .5) * 6, vy: -1 - rnd(S) * 3.5, l: 130 + Math.floor(rnd(S) * 60), o: s.o });
+    } else if (s.k === 'wave') {
+      boom(S, s.x, s.y, 26, 8, s.o); for (const v of [-5, 5]) S.shots.push({ k: 'wave', w: s.w, x: s.x, y: s.y, vx: v, vy: 0, o: s.o, age: 20, n: 0, st: 'wave', n2: 0 });
+    } else if (s.k === 'frost') {
+      boom(S, s.x, s.y, w.r * .7, w.d, s.o); S.ev.push({ e: 'frost', x: s.x, y: s.y, r: w.r });
+      for (const T of S.tanks) if (T.alive && T.i !== s.o && near(T, s.x, s.y, w.r + 15)) T.ice = 1;
+    } else if (s.k === 'nail') {
+      boom(S, s.x, s.y, 30, 14, s.o); for (let i = 0; i < 10; i++) { const a = rad(22 + i * 15); S.shots.push({ k: 'pin', w: s.w, x: s.x, y: s.y - 16, vx: cos(a) * 5.6, vy: -sin(a) * 6.4, o: s.o, age: 6, n: 0, st: 0 }); }
+    } else if (s.k === 'mine') {
+      if (S.mines.length > 11) S.mines.shift(); S.mines.push({ x: Math.round(s.x), y: gy(S, s.x), o: s.o, on: 0 }); S.ev.push({ e: 'mine', x: s.x, y: s.y });
+    } else if (s.k === 'magnet') {
+      S.ev.push({ e: 'pull', x: s.x, y: s.y }); S.queue.push({ at: S.t + 34, x: s.x, y: s.y, k: 'bomb', o: s.o, w: s.w });
+      for (const T of S.tanks) if (T.alive && Math.abs(T.x - s.x) < 270) { const d = s.x - T.x; T.x = clamp(Math.round(T.x + clamp(d, -95, 95)), 20, S.W - 20); T.y = Math.min(T.y, gy(S, T.x)); }
+    } else if (s.k === 'chain') {
+      boom(S, s.x, s.y, w.r, 6, s.o); const hit = []; let x = s.x, y = s.y, reach = 240;
+      for (let i = 0; i < 3; i++) {
+        let b = null, bd = reach; for (const T of S.tanks) if (T.alive && T.i !== s.o && !hit.includes(T)) { const d = Math.sqrt((T.x - x) * (T.x - x) + (T.y - y) * (T.y - y)); if (d < bd) { bd = d; b = T; } }
+        if (!b) break; hit.push(b); S.ev.push({ e: 'zap', x, y, x2: b.x, y2: b.y - 14 }); x = b.x; y = b.y - 14; reach = 340; hurt(S, b, w.d - i * 8, s.o);
+      }
+    } else if (s.k === 'swap') {
+      const O = S.tanks[s.o]; let b = null, bd = 240; for (const T of S.tanks) if (T.alive && T !== O && Math.abs(T.x - s.x) < bd) { bd = Math.abs(T.x - s.x); b = T; }
+      if (b && O.alive) { S.ev.push({ e: 'tele', x: O.x, y: O.y, x2: b.x, y2: b.y }); const x = O.x, y = O.y; O.x = b.x; O.y = b.y; b.x = x; b.y = y; } else S.ev.push({ e: 'dust', x: s.x, y: s.y });
+    } else if (s.k === 'sun') { S.ev.push({ e: 'mark', x: s.x, y: s.y }); S.queue.push({ at: S.t + 50, x: s.x, y: s.y, k: 'sun', o: s.o, w: s.w });
     } else boom(S, s.x, s.y, w.r, w.d, s.o);
     return true;
   }
@@ -151,6 +202,10 @@ const E = (() => {
       for (const T of S.tanks) if (T.alive && (T.i !== s.o || s.age > 60) && near(T, s.x, s.y, 27)) return land(S, s);
       return s.n2 > 25 || s.age > 520 ? land(S, s) : false;
     }
+    if (s.st === 'wave') {
+      const y0 = gy(S, s.x); s.x += s.vx; s.n2++; if (s.x < 0 || s.x > S.W) return true; s.y = gy(S, s.x);
+      if (s.y < y0 - 40) return true; if (s.n2 % 9 === 0) boom(S, s.x, s.y, w.r, w.d, s.o); return s.n2 > 54;
+    }
     if (s.st === 'dig') {
       s.x += s.vx; s.y += s.vy; s.n2++;
       if (s.x < 0 || s.x > S.W) return true;
@@ -158,16 +213,20 @@ const E = (() => {
       for (const T of S.tanks) if (T.alive && near(T, s.x, s.y, 24)) return land(S, s);
       return s.y < gy(S, s.x) || s.n2 > 95 || s.y > FLOOR ? land(S, s) : false;
     }
-    s.vx += s.k === 'home' ? 0 : S.wind * .0011; s.vy += G;
+    s.vx += (s.k === 'home' || s.k === 'bee' ? 0 : S.wind * .0011) + (s.ax || 0); s.vy += s.k === 'moon' ? G * MOON * MOON : G;
     if (s.k === 'split' && s.vy > 0) {
       S.ev.push({ e: 'pop', x: s.x, y: s.y });
       for (let i = -2; i <= 2; i++) S.shots.push({ k: 'bit', w: s.w, x: s.x, y: s.y, vx: s.vx + i * .85, vy: -1.2 + Math.abs(i) * .3, o: s.o, age: 20, n: 0, st: 0 });
       return true;
     }
-    if (s.k === 'home' && s.vy > 0) {
+    if (s.k === 'hive' && s.vy > 0 && (s.vy > 5 || s.y > gy(S, s.x) - 240)) {
+      S.ev.push({ e: 'pop', x: s.x, y: s.y }); for (let i = 0; i < 6; i++) S.shots.push({ k: 'bee', w: s.w, x: s.x, y: s.y, vx: s.vx * .4 + (i - 2.5) * 1.3, vy: -2.2 + i % 2, o: s.o, age: 20, n: 0, st: 0 });
+      return true;
+    }
+    if ((s.k === 'home' && s.vy > 0) || (s.k === 'bee' && s.age > 32)) {
       let b = null, bd = 1e9; const me = S.tanks[s.o];
       for (const T of S.tanks) if (T.alive && T.team !== me.team) { const d = Math.abs(T.x - s.x) + Math.abs(T.y - s.y) * .4; if (d < bd) { bd = d; b = T; } }
-      if (b && bd < 560) { const a = b.x - s.x, c = b.y - 13 - s.y, l = Math.sqrt(a * a + c * c) + 1; s.vx += a / l * .34; s.vy += c / l * .34 - G * .6; const v = Math.sqrt(s.vx * s.vx + s.vy * s.vy); if (v > 9) { s.vx *= 9 / v; s.vy *= 9 / v; } }
+      if (b && bd < 560) { const a = b.x - s.x, c = b.y - 13 - s.y, l = Math.sqrt(a * a + c * c) + 1; s.vx += a / l * .34; s.vy += c / l * .34 - G * .6; const v = Math.sqrt(s.vx * s.vx + s.vy * s.vy); const mv = s.k === 'bee' ? 6 : 9; if (v > mv) { s.vx *= mv / v; s.vy *= mv / v; } }
     }
     for (let i = 0; i < 4; i++) {
       const px = s.x, py = s.y; s.x += s.vx / 4; s.y += s.vy / 4;
@@ -193,6 +252,12 @@ const E = (() => {
     const old = S.shots; S.shots = []; for (const s of old) if (!move(S, s)) S.shots.push(s);
     for (const q of S.queue) if (q.at === S.t) {
       if (q.k === 'death') { boom(S, q.x, q.y, 48, 14, q.o); S.ev.push({ e: 'dead', x: q.x, y: q.y }); }
+      else if (q.k === 'bomb') boom(S, q.x, q.y, WEAPONS[q.w].r, WEAPONS[q.w].d, q.o);
+      else if (q.k === 'sun') {
+        const w = WEAPONS[q.w]; S.ev.push({ e: 'sun', x: q.x, y: gy(S, q.x) });
+        for (let c = Math.max(0, Math.ceil(q.x - w.r)); c <= Math.min(S.W, q.x + w.r); c++) S.top[c] = Math.min(FLOOR, S.top[c] + 120 * Math.sqrt(1 - (c - q.x) * (c - q.x) / (w.r * w.r + 1)));
+        for (const T of S.tanks) if (T.alive && Math.abs(T.x - q.x) < w.r + 14) hurt(S, T, w.d * (1 - .5 * Math.abs(T.x - q.x) / (w.r + 14)), q.o);
+      }
       else S.shots.push({ k: 'star', w: q.w, x: q.x, y: q.y, vx: 2.2, vy: 8, o: q.o, age: 20, n: 0, st: 0 });
     }
     S.queue = S.queue.filter(q => q.at > S.t);
@@ -201,18 +266,22 @@ const E = (() => {
       if (f.y < t - 2) { f.vy += G; f.x += f.vx; f.y = Math.min(f.y + f.vy, gy(S, f.x)); }
       else { f.x += clamp((gy(S, f.x + 5) - gy(S, f.x - 5)) / 10 * 1.6, -1.8, 1.8); f.y = gy(S, f.x); }
     }
+    for (const m of S.mines) m.y = gy(S, m.x);
+    const pop = S.mines.filter(m => (m.on && S.t >= m.on) || S.tanks.some(T => T.alive && near(T, m.x, m.y - 6, 30)));
+    if (pop.length) { S.mines = S.mines.filter(m => !pop.includes(m)); for (const m of pop) boom(S, m.x, m.y - 6, WEAPONS[19].r, WEAPONS[19].d, m.o); }
     S.fires = S.fires.filter(f => f.l > 0 && f.x > 0 && f.x < S.W);
     if (S.fires.length && S.t % 14 === 0) for (const T of S.tanks) if (T.alive) { const f = S.fires.find(f => near(T, f.x, f.y - 4, 26)); if (f) hurt(S, T, 4, f.o); }
     let fall = false;
     for (const T of S.tanks) {
       const t = gy(S, T.x);
-      if (T.y < t - .5) { T.vy += .28; T.y += T.vy; fall = true; if (T.y >= t) { T.y = t; if (T.vy > 7) hurt(S, T, (T.vy - 6) * 3, S.act); T.vy = 0; } } else { T.y = t; T.vy = 0; }
+      if (T.y < t - .5) { T.vy += .28; T.y += T.vy; fall = true; if (T.y >= t) { T.y = t; if (T.vy > 7) hurt(S, T, (T.vy - 6) * 3, S.act, true); T.vy = 0; } } else { T.y = t; T.vy = 0; }
     }
     const C = S.crate; if (C) { const t = gy(S, C.x); if (C.y < t) { C.y = Math.min(t, C.y + 3.2); fall = true; } else C.y = t; }
-    if (S.shots.length || S.fires.length || S.queue.length || fall) S.quiet = 0; else if (++S.quiet > 32) next(S);
+    if (S.shots.length || S.fires.length || S.queue.length || fall || S.mines.some(m => m.on)) S.quiet = 0; else if (++S.quiet > 32) next(S);
     if (S.t > 2400) { S.shots = []; S.fires = []; S.queue = []; }
   }
   function next(S) {
+    for (const m of S.mines) m.on = 0;
     const live = S.tanks.filter(T => T.alive), teams = [...new Set(live.map(T => T.team))];
     S.turn++; S.last = null;
     if (teams.length < 2 || S.turn >= 150) {
@@ -239,10 +308,11 @@ const E = (() => {
       while (i++ < 400) { vx += S.wind * .0011; vy += G; x += vx; y += vy; if (x < 0 || x > S.W || y > gy(S, x) || near(F, x, y, 21)) break; }
       const d = Math.abs(F.x - x) + Math.abs(F.y - 13 - y), own = Math.abs(T.x - x); if (d + (own < 90 ? 400 : 0) < bs) { bs = d + (own < 90 ? 400 : 0); best = { a, p }; }
     }
-    const pool = [0, 0, 1, 2, 5, 7, 6, 9].filter(w => T.am[w]); if (bs < 50 && Math.abs(F.x - T.x) > 190 && T.am[10]) pool.push(10, 10); if (F.y > T.y && T.am[4]) pool.push(4);
+    if (T.hp < 60 && !T.sh && T.am[17] && Math.random() < .5) return enc({ w: 17, a: T.ang, p: 60, x: T.x });
+    const pool = [0, 0, 1, 2, 5, 7, 6, 9, 14, 16, 18, 19, 20, 21, 22, 25].filter(w => T.am[w]); if (bs < 50 && Math.abs(F.x - T.x) > 190 && T.am[10]) pool.push(10, 10); if (F.y > T.y && T.am[4]) pool.push(4);
     const w = pool[Math.floor(Math.random() * pool.length)], j = () => (Math.random() + Math.random() - 1) * wob;
     return enc({ w, a: best.a + j(), p: clamp(best.p + j(), 5, 100), x: T.x });
   }
-  return { create, act, step, finish, think, enc, muzzle, gy, sin, cos, rad, clamp, WEAPONS, MAPS, G, V, FLOOR };
+  return { create, act, step, finish, think, enc, muzzle, gy, sin, cos, rad, clamp, WEAPONS, UPS, MAPS, G, V, MOON, BACK, FLOOR };
 })();
 if (typeof module !== 'undefined') module.exports = E;
