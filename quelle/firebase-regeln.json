@@ -2,8 +2,8 @@
   "rules": {
     "saves": {
       "$id": {
-        ".read": "$id.matches(/^[A-Z2-9]{16}$/)",
-        ".write": "$id.matches(/^[A-Z2-9]{16}$/) && newData.exists() && (!data.exists() || newData.child('xp').val() >= data.child('xp').val())",
+        ".read": "$id.length === 16 && $id.matches(/^[A-Z2-9]+$/)",
+        ".write": "$id.length === 16 && $id.matches(/^[A-Z2-9]+$/) && newData.exists() && (!data.exists() || newData.child('xp').val() >= data.child('xp').val())",
         ".validate": "newData.hasChildren(['v', 'xp', 't', 'd'])",
         "v": { ".validate": "newData.val() === 1" },
         "xp": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 1000000" },
