@@ -1,6 +1,6 @@
 // ---------- Zeichnen ----------
 const COL = [['#ff5b4d', '#c4313a', '#ff9c86'], ['#2f86ff', '#1b52bd', '#86bdff'], ['#ffc42b', '#d78a10', '#ffe58c'], ['#2fbd77', '#178050', '#8ae6b0'], ['#ef5fb8', '#ab3385', '#ffacdc'], ['#31c9d6', '#168594', '#9cf0f2']];
-const KINDS = ['Frosch', 'Hase', 'Eule', 'Nashorn', 'Schnecke', 'Igel'];
+const KINDS = ['Frosch', 'Pinguin', 'Eule', 'Nashorn', 'Schnecke', 'Igel'];
 const SKIN = [
   { sky: ['#ff9576', '#ffd796'], sun: '#fff3c9', far: ['#f7866f', '#d2586c', '#8f3b63'], g: '#1f6a61', deep: '#0f3b40', edge: '#a4e88f', st: ['#2d8172', '#174f50'], air: '#fff0d0' },
   { sky: ['#4fc0d9', '#dcf8ee'], sun: '#ffffff', far: ['#9adbe4', '#66b4d1', '#3a80ad'], g: '#d8eff7', deep: '#6da3c6', edge: '#ffffff', st: ['#bcdff0', '#94c4de'], air: '#ffffff' },
@@ -26,8 +26,6 @@ function drawTank(c, kind, col, deg, o = {}) {
   const B = 4.5 + u[2] * .35; rr(c, 5 - k, -B - 1.2, 27, B * 2 + 2.4, 4, '#2b1c30'); rr(c, 6 - k, -B, 24, B * 2, 3, grad(-B, B, l, m, d)); rr(c, 23 - k, -B - 2.8, 9, B * 2 + 5.6, 3.5, '#2b1c30'); rr(c, 24 - k, -B - 1.7, 7, B * 2 + 3.4, 3, grad(-B, B, l, m, d)); if (u[2] >= 3) for (const x of [11, 16]) rr(c, x - k, -B - .4, 2.4, B * 2 + .8, 1, '#ffe08a'); c.restore();
   c.scale(flip, 1);
   // Tierkopf hinten
-  if (kind === 1) for (const x of [-7, 3]) { c.save(); c.translate(x, -31); c.rotate(-.3 + x * .02 + Math.sin(look * 3 + x) * .05); c.fillStyle = m; c.beginPath(); c.ellipse(0, -9, 4.6, 12, 0, 0, TAU); c.fill(); c.fillStyle = l; c.beginPath(); c.ellipse(.6, -8, 2, 8, 0, 0, TAU); c.fill(); c.restore(); }
-  if (kind === 2) { c.fillStyle = d; c.beginPath(); c.moveTo(-13, -26); c.lineTo(-13, -42); c.lineTo(-2, -34); c.lineTo(4, -34); c.lineTo(13, -42); c.lineTo(13, -26); c.fill(); }
   if (kind === 4) { disc(c, -11, -30, 13, d); disc(c, -11, -30, 10, l); disc(c, -10, -29, 7, d); disc(c, -9, -28, 4, l); }
   if (kind === 5) { c.fillStyle = d; for (let i = 0; i < 7; i++) { const t = Math.PI * (.98 + i * .1); c.beginPath(); c.moveTo(Math.cos(t - .16) * 12, -22 + Math.sin(t - .16) * 12); c.lineTo(Math.cos(t) * 23, -22 + Math.sin(t) * 23); c.lineTo(Math.cos(t + .16) * 12, -22 + Math.sin(t + .16) * 12); c.fill(); } }
   // Kuppel
@@ -36,10 +34,11 @@ function drawTank(c, kind, col, deg, o = {}) {
   // Augen und Merkmale
   const eye = (x, y, r) => { if (o.dead) { c.strokeStyle = '#2b2430'; c.lineWidth = 1.8; c.beginPath(); c.moveTo(x - 2.6, y - 2.6); c.lineTo(x + 2.6, y + 2.6); c.moveTo(x + 2.6, y - 2.6); c.lineTo(x - 2.6, y + 2.6); c.stroke(); return; } disc(c, x, y, r, '#fff'); if ((look + (o.i || 0)) % 4 < .12) { rr(c, x - r, y - 1, r * 2, 2, 1, d); disc(c, x, y, r - .4, m); rr(c, x - r + .6, y - .8, r * 2 - 1.2, 1.6, 1, '#2b1c30'); } else disc(c, x + r * .3, y - Math.sin(a) * r * .3, r * .5, '#241a33'); };
   if (kind === 0) { disc(c, -4, -34, 6.4, m); disc(c, 8, -34, 6.4, m); eye(-4, -35, 4.4); eye(8, -35, 4.4); c.strokeStyle = d; c.lineWidth = 1.8; c.beginPath(); c.arc(4, -24, 6, .2, 2.4); c.stroke(); }
-  else if (kind === 2) { disc(c, -4, -26, 6.6, l); disc(c, 8, -26, 6.6, l); eye(-4, -26, 4.8); eye(8, -26, 4.8); c.fillStyle = '#ff9d2e'; c.beginPath(); c.moveTo(0, -23); c.lineTo(5, -23); c.lineTo(2.6, -17); c.fill(); }
+  else if (kind === 1) { c.fillStyle = '#f6fbff'; c.beginPath(); c.ellipse(4, -23, 10.5, 9, 0, 0, TAU); c.fill(); c.fillStyle = m; c.beginPath(); c.moveTo(-6, -33); c.quadraticCurveTo(3, -24, 14, -31); c.lineTo(6, -36); c.fill(); eye(0, -25, 3.6); eye(9, -25, 3.6); c.fillStyle = '#ff9d2e'; c.beginPath(); c.moveTo(1, -21.5); c.quadraticCurveTo(5, -24, 9, -21.5); c.lineTo(5, -16.5); c.fill(); }
+  else if (kind === 2) { disc(c, -4, -26, 6.6, l); disc(c, 8, -26, 6.6, l); eye(-4, -26, 4.8); eye(8, -26, 4.8); c.fillStyle = '#ff9d2e'; c.beginPath(); c.moveTo(0, -23); c.lineTo(5, -23); c.lineTo(2.6, -17); c.fill(); c.strokeStyle = d; c.lineWidth = 3; c.lineCap = 'round'; c.beginPath(); c.moveTo(-10, -33); c.lineTo(0, -31.5); c.moveTo(4, -31.5); c.lineTo(14, -33); c.stroke(); }
   else if (kind === 3) { eye(2, -27, 3.8); c.fillStyle = '#fff4dc'; c.beginPath(); c.moveTo(7, -30); c.quadraticCurveTo(14, -33, 15, -44); c.quadraticCurveTo(20, -32, 14, -24); c.fill(); disc(c, -8, -33, 3.6, d); }
   else if (kind === 4) { for (const x of [5, 12]) { c.strokeStyle = m; c.lineWidth = 3; c.beginPath(); c.moveTo(x - 1, -28); c.lineTo(x + 1, -37); c.stroke(); eye(x + 1, -39, 3.8); } }
-  else { eye(1, -26, 4.2); eye(10, -25, 3.6); disc(c, 15, -20, 2.4, '#2b1c30'); if (kind === 1) { rr(c, 11, -19, 3, 4, 1, '#fff'); } }
+  else { eye(1, -26, 4.2); eye(10, -25, 3.6); disc(c, 15, -20, 2.4, '#2b1c30'); }
   if (o.hat) drawHat(c, o.hat, kind, look);
   // Wanne und Ketten
   c.fillStyle = d; c.beginPath(); c.moveTo(-22, -15); c.lineTo(21, -15); c.lineTo(25, -7); c.lineTo(-25, -7); c.fill();
@@ -94,15 +93,15 @@ function drawSky(c, w, h, map, cam, t) {
   const K = SKIN[map], g = c.createLinearGradient(0, 0, 0, h * .8); g.addColorStop(0, K.sky[0]); g.addColorStop(1, K.sky[1]); c.fillStyle = g; c.fillRect(0, 0, w, h);
   const z = Math.max(.45, Math.min(cam.z, 1)), sx = w * .74 - cam.x * .02, sy = h * .2 + 26;
   if (K.night) { for (let i = 0; i < 46; i++) disc(c, (i * 137.5 - cam.x * .03 + 4000) % w, (i * 71.3) % (h * .55), i % 5 ? 1 : 1.9, i % 3 ? '#cfb6ff' : '#fff'); }
-  { const q = c.createRadialGradient(sx, sy, 30, sx, sy, 190); q.addColorStop(0, K.sun + 'b0'); q.addColorStop(.35, K.sun + '40'); q.addColorStop(1, K.sun + '00'); c.fillStyle = q; c.fillRect(sx - 190, sy - 190, 380, 380); } disc(c, sx, sy, 42, K.sun); if (K.night) disc(c, sx + 15, sy - 9, 36, K.sky[0]);
+  { const q = c.createRadialGradient(sx, sy, 30, sx, sy, 190); q.addColorStop(0, K.sun + 'b0'); q.addColorStop(.35, K.sun + '40'); q.addColorStop(1, K.sun + '00'); c.fillStyle = q; c.fillRect(sx - 190, sy - 190, 380, 380); } if (!K.night) { c.save(); c.translate(sx, sy); c.rotate(t * .03); c.fillStyle = K.sun; c.globalAlpha = .09; for (let i = 0; i < 9; i++) { c.rotate(TAU / 9); c.beginPath(); c.moveTo(0, 0); c.lineTo(w + h, -(w + h) * .09); c.lineTo(w + h, (w + h) * .09); c.fill(); } c.restore(); } disc(c, sx, sy, 42, K.sun); if (K.night) disc(c, sx + 15, sy - 9, 36, K.sky[0]);
   for (let i = 0; i < 4; i++) { // Wolken
-    const W = w + 260, x = ((i * 330 + t * (5 + i * 2) - cam.x * (.05 + i * .02)) % W + W) % W - 130, y = h * (.1 + i * .085) + 20, s = .7 + (i % 3) * .25; c.globalAlpha = K.night ? .16 : .72; c.fillStyle = K.air;
+    const W = w + 260, x = ((i * 330 + t * (5 + i * 2) - cam.x * (.05 + i * .02)) % W + W) % W - 130, y = h * (.1 + i * .085) + 20, s = .7 + (i % 3) * .25; c.globalAlpha = K.night ? .2 : .82; { const q = c.createLinearGradient(0, y - 34 * s, 0, y + 22 * s); q.addColorStop(0, K.air); q.addColorStop(1, mix(K.air, K.sky[0], K.night ? .7 : .45)); c.fillStyle = q; }
     c.beginPath(); c.arc(x, y, 20 * s, 0, TAU); c.arc(x + 26 * s, y - 11 * s, 25 * s, 0, TAU); c.arc(x + 56 * s, y, 19 * s, 0, TAU); c.roundRect(x - 18 * s, y, 92 * s, 19 * s, 10 * s); c.fill(); c.globalAlpha = 1;
   }
   for (let i = 0; i < 3; i++) {
     const p = .12 + i * .13, base = h * (.5 + i * .1) - (cam.y - 700) * p * z * .5, s = (1 + (map === 3 ? .8 : 0)) / z, fg = c.createLinearGradient(0, base - 90, 0, base + 190); fg.addColorStop(0, K.far[i]); fg.addColorStop(1, mix(K.far[i], K.sky[1], .42 - i * .1)); c.fillStyle = fg; c.beginPath(); c.moveTo(0, h);
     for (let x = 0; x <= w + 12; x += 12) { const u = x * s * .8 + cam.x * p + i * 900; let y = wav(u, 1 - i * .12, i) * (.65 + map % 2 * .2); if (map === 3) y = Math.round(y / 34) * 34 * .8 + y * .2; if (map === 1) y = -Math.abs(y) * 1.1 + 24; c.lineTo(x, base + y * .75); }
-    c.lineTo(w, h); c.fill();
+    c.lineTo(w, h); c.fill(); c.strokeStyle = K.sun; c.globalAlpha = .22 - i * .05; c.lineWidth = 2; c.stroke(); c.globalAlpha = 1;
     if (i === 1) { // Wahrzeichen der Karte
       const n = 5; for (let j = -1; j < n; j++) { const gap = 260 * z + 40, x = ((j * gap - cam.x * p / s * 1.2) % (gap * n) + gap * n) % (gap * n) - 50, u = x * s * .8 + cam.x * p + 900; let y = base + wav(u, .88, 1) * (.65 + map % 2 * .2) * .75 + 6;
         if (map === 3 || map === 1 || map === 5) y = base + 20; c.fillStyle = K.far[2]; c.strokeStyle = K.far[2];
@@ -117,17 +116,37 @@ function drawSky(c, w, h, map, cam, t) {
     }
   }
 }
+// Körnige Bodenstruktur, einmal je Karte vorgezeichnet
+const TEX = [];
+function texture(c, map) {
+  if (TEX[map]) return TEX[map]; const K = SKIN[map], q = document.createElement('canvas'); q.width = q.height = 192; const k = q.getContext('2d');
+  const at = (x, y, f) => { for (const a of [-192, 0, 192]) for (const b of [-192, 0, 192]) { k.save(); k.translate(x + a, y + b); f(); k.restore(); } };
+  for (let i = 0; i < 150; i++) { const v = hash(i * 3), light = hash(i + 700) > .5; k.globalAlpha = .07 + v * .13; k.fillStyle = light ? '#ffffff' : '#000000'; at(hash(i) * 192, hash(i + 300) * 192, () => { k.rotate(v * 3); k.beginPath(); k.ellipse(0, 0, 1 + v * 3.6, 1 + v * 1.8, 0, 0, TAU); k.fill(); }); }
+  for (let i = 0; i < 7; i++) at(hash(i + 40) * 192, hash(i + 90) * 192, () => { k.rotate(hash(i) * 6); k.globalAlpha = .5; k.fillStyle = K.deep; k.beginPath(); k.moveTo(-9, 3); k.lineTo(-4, -6); k.lineTo(6, -5); k.lineTo(9, 3); k.lineTo(1, 7); k.fill(); k.globalAlpha = .45; k.fillStyle = K.st[0]; k.beginPath(); k.moveTo(-6, 1); k.lineTo(-3, -5); k.lineTo(5, -4); k.lineTo(2, 0); k.fill(); });
+  return TEX[map] = c.createPattern(q, 'repeat');
+}
+function drawKeg(c, t, on) {
+  c.fillStyle = '#0003'; c.beginPath(); c.ellipse(0, 1, 16, 3.5, 0, 0, TAU); c.fill(); if (on && Math.sin(t * 40) > 0) c.globalAlpha = .75;
+  const q = c.createLinearGradient(-11, 0, 11, 0); q.addColorStop(0, '#ff7b5e'); q.addColorStop(.35, '#e63b2f'); q.addColorStop(1, '#8f1d24'); rr(c, -13, -30, 26, 31, 5, '#2b1c30'); rr(c, -11.5, -28.5, 23, 28, 4, q); c.fillStyle = '#2b1c30'; c.fillRect(-12, -23, 24, 2.4); c.fillRect(-12, -7, 24, 2.4);
+  c.fillStyle = '#ffd13f'; c.beginPath(); c.moveTo(0, -20.5); c.quadraticCurveTo(7, -14, 4, -10); c.quadraticCurveTo(0, -7, -4, -10); c.quadraticCurveTo(-6, -14, -2, -15); c.fill(); c.globalAlpha = 1;
+}
 // in Weltkoordinaten
 function drawGround(c, S, map, x0, x1, bottom, t) {
   const K = SKIN[map], st = 3, a = Math.max(0, Math.floor(x0 / st) * st), b = Math.min(S.W, x1 + st), T = S.top, B = S.base;
   if (b <= a) return; const line = f => { for (let x = a; x <= b; x += st) c.lineTo(x, f(x)); c.lineTo(b, f(Math.floor(b))); };
   const g = c.createLinearGradient(0, 450, 0, 990); g.addColorStop(0, K.g); g.addColorStop(1, K.deep);
-  c.save(); c.beginPath(); c.moveTo(a, bottom); line(x => T[x]); c.lineTo(b, bottom); c.closePath(); c.fillStyle = g; c.fill(); c.clip();
-  for (let i = 0; i < 3; i++) { const o = 46 + i * 84, h = 20 + i * 8; c.fillStyle = K.st[i % 2]; c.globalAlpha = .75; c.beginPath(); line(x => B[x] + o + Math.sin(x * .02 + i) * 9); for (let x = Math.floor(b); x >= a; x -= st) c.lineTo(x, B[x] + o + h + Math.sin(x * .02 + i) * 9 + Math.sin(x * .05) * 5); c.fill(); }
+  const fallL = i => T[0] + i * i * .1 + Math.sin(i * .16) * 5, fallR = i => T[S.W] + i * i * .1 + Math.sin(i * .19) * 5, L = a === 0, Q = b >= S.W;
+  c.save(); c.beginPath(); c.moveTo(L ? -84 : a, bottom); if (L) for (let i = 84; i > 0; i -= 6) c.lineTo(-i, fallL(i)); line(x => T[x]); if (Q) for (let i = 6; i <= 84; i += 6) c.lineTo(S.W + i, fallR(i)); c.lineTo(Q ? S.W + 84 : b, bottom); c.closePath(); c.fillStyle = g; c.fill(); c.clip();
+  for (let i = 0; i < 3; i++) { const o = 46 + i * 84, h = 20 + i * 8; c.fillStyle = K.st[i % 2]; c.globalAlpha = .75; c.beginPath(); const e = (x, d) => { const n = E.clamp(x, 0, S.W); return B[Math.floor(n)] + o + d + Math.sin(x * .02 + i) * 9 + Math.abs(x - n) * .8; }; if (L) c.lineTo(-84, e(-84, 0)); line(x => e(x, 0)); if (Q) { c.lineTo(S.W + 84, e(S.W + 84, 0)); c.lineTo(S.W + 84, e(S.W + 84, h)); } for (let x = Math.floor(b); x >= a; x -= st) c.lineTo(x, e(x, h) + Math.sin(x * .05) * 5); if (L) c.lineTo(-84, e(-84, h)); c.fill(); }
   c.fillStyle = K.st[0]; for (let i = Math.floor(a / 74); i < b / 74; i++) { const x = i * 74 + (i * 37 % 31), y = (B[Math.min(S.W, x)] || 700) + 96 + (i * 53 % 130); c.beginPath(); c.ellipse(x, y, 9 + i % 4 * 2, 6, .4, 0, TAU); c.fill(); }
-  c.globalAlpha = 1; c.fillStyle = '#0003'; c.fillRect(a, 985, b - a, bottom - 985); c.restore();
+  c.globalAlpha = 1; c.fillStyle = texture(c, map); c.fillRect(a - 90, 200, b - a + 180, bottom - 200); for (const [on, x0, x1] of [[L, -84, 0], [Q, S.W + 84, S.W]]) if (on) { const q = c.createLinearGradient(x0, 0, x1, 0); q.addColorStop(0, '#140810aa'); q.addColorStop(1, '#14081000'); c.fillStyle = q; c.fillRect(Math.min(x0, x1), 200, 84, bottom - 200); }
+  // verbrannte Kraterwände, dann weiches Licht von oben
+  c.beginPath(); { let on = false; for (let x = a; x <= b; x += st) { if (Math.abs(T[x] - B[x]) >= 3) { if (on) c.lineTo(x, T[x]); else c.moveTo(x, T[x]); on = true; } else on = false; } } c.lineJoin = 'round'; for (const [w, q] of [[62, .1], [36, .14], [18, .2]]) { c.lineWidth = w; c.strokeStyle = `rgba(20,8,16,${q})`; c.stroke(); }
+  c.beginPath(); line(x => T[x] + 14); for (const [w, q] of [[46, .05], [24, .07]]) { c.lineWidth = w; c.strokeStyle = `rgba(255,255,255,${q})`; c.stroke(); }
+  c.restore();
   // Schattenkante, dann Bewuchs nur auf unberührtem Boden, frische Erde in Kratern
   const same = x => Math.abs(T[x] - B[x]) < 3; c.lineJoin = 'round'; c.lineCap = 'butt';
+  c.lineWidth = 7; c.strokeStyle = mix(K.g, '#ffffff', .2); c.beginPath(); if (L) { c.moveTo(0, T[0] + 3); for (let i = 6; i <= 78; i += 6) c.lineTo(-i, fallL(i) + 3); } if (Q) { c.moveTo(S.W, T[S.W] + 3); for (let i = 6; i <= 78; i += 6) c.lineTo(S.W + i, fallR(i) + 3); } c.stroke();
   c.beginPath(); line(x => T[x] + 10); c.lineWidth = 8; c.strokeStyle = '#0000002b'; c.stroke();
   for (const [want, w, col, o] of [[false, 7, mix(K.g, '#ffffff', .22), 3], [true, 10, K.edge, 3], [true, 3, mix(K.edge, '#ffffff', .5), -.5]]) {
     c.beginPath(); let on = false; for (let x = a; x <= b; x += st) { if (same(x) === want) { if (on) c.lineTo(x, T[x] + o); else c.moveTo(x, T[x] + o); on = true; } else { if (on) c.lineTo(x, T[x] + o); on = false; } } c.lineWidth = w; c.strokeStyle = col; c.stroke();

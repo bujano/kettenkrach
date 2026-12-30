@@ -30,8 +30,8 @@
   <section id="panel" hidden>
     <button id="bWeap"><i></i><span></span></button>
     <div class="ctl" id="cMove"><button data-h="move,-1" aria-label="Nach links fahren">◀</button><div><small>Sprit</small><b id="vFuel">100</b><u><s id="fuelBar"></s></u></div><button data-h="move,1" aria-label="Nach rechts fahren">▶</button></div>
-    <div class="ctl"><button data-h="ang,1" aria-label="Rohr nach links drehen">↺</button><div><small>Winkel</small><b id="vAng">45°</b></div><button data-h="ang,-1" aria-label="Rohr nach rechts drehen">↻</button></div>
-    <div class="ctl"><button data-h="pow,-1" aria-label="Weniger Kraft">−</button><div><small>Kraft</small><b id="vPow">60</b></div><button data-h="pow,1" aria-label="Mehr Kraft">+</button></div>
+    <div class="ctl"><button data-h="ang,1" aria-label="Rohr nach links drehen">↺</button><div data-s="ang"><small>Winkel</small><b id="vAng">45°</b></div><button data-h="ang,-1" aria-label="Rohr nach rechts drehen">↻</button></div>
+    <div class="ctl"><button data-h="pow,-1" aria-label="Weniger Kraft">−</button><div data-s="pow"><small>Kraft</small><b id="vPow">60</b></div><button data-h="pow,1" aria-label="Mehr Kraft">+</button></div>
     <button id="bFire">Feuer!</button>
   </section>
   <section id="weap" class="over" hidden><div class="card"><header><h2>Waffe wählen</h2><button class="x" data-close aria-label="Schließen">×</button></header><div id="wList"></div></div></section>
@@ -67,7 +67,8 @@
       <header><h2>Werkstatt</h2><button class="x" data-home aria-label="Zurück">×</button></header>
       <div class="lvl"><div id="big"></div><div><b id="hL"></b><u><s id="hB"></s></u><small id="hN"></small><small id="hS" class="coin"></small></div></div>
       <p class="msg" id="hX"></p>
-      <ul id="ups"></ul>
+      <h3>Heute zu tun</h3><ul id="tasks"></ul>
+      <h3>Upgrades</h3><ul id="ups"></ul>
       <h3>Kopfschmuck</h3><div id="hats"></div>
       <h3>Spielstand</h3><p class="msg" id="cT"></p>
       <div id="cloud"><output id="cC"></output><button id="cCopy">Code kopieren</button><label for="cIn">Anderen Spielstand laden</label><div class="row"><input id="cIn" placeholder="Code eingeben" autocomplete="off" autocapitalize="characters" spellcheck="false"><button id="cLoad">Laden</button></div><p class="msg" id="cM" role="status"></p></div>
@@ -76,12 +77,16 @@
       <header><h2>So geht's</h2><button class="x" data-home aria-label="Zurück">×</button></header>
       <ol>
         <li>Zieh mit dem Finger von deinem Panzer weg. Die Richtung ist der Winkel, die Länge die Kraft.</li>
-        <li>Mit den Knöpfen stellst du beides genau ein. Halten geht schneller.</li>
+        <li>Fein einstellen: seitlich über die Zahl bei Winkel oder Kraft wischen, oder die Knöpfe benutzen.</li>
+        <li>Tippe auf deinen Panzer, um das Rohr auf die andere Seite zu drehen.</li>
+        <li>Die gepunktete Spur mit dem gelben Kreuz zeigt deinen letzten Schuss.</li>
         <li>Achte oben auf den Wind. Er ändert sich bei jedem Zug.</li>
-        <li>Pro Zug darfst du ein Stück fahren. Kisten bringen Waffen oder Reparatur, wenn du sie überfährst oder triffst.</li>
-        <li>Zwei Finger zoomen, die kleine Karte oben springt zu jeder Stelle.</li>
+        <li>Pro Zug darfst du ein Stück fahren. Kisten bringen Waffen oder Reparatur, wenn du sie überfährst oder triffst. Fährst du zurück, bekommst du den Sprit wieder.</li>
+        <li>Rote Knallfässer explodieren, wenn man sie trifft. Jede dritte Runde bringt Sturm oder eine Schweberunde mit weniger Schwerkraft.</li>
+        <li>Zwei Finger zoomen, die kleine Karte oben springt zu jeder Stelle. Hochkant und Querformat gehen beide.</li>
         <li>Ab Runde 9 zählt jeder Treffer doppelt.</li>
         <li>Jede Runde bringt Punkte und Schrauben. Neue Level schalten Waffen und Kopfschmuck frei, Schrauben kaufen Upgrades in der Werkstatt.</li>
+        <li class="keys">Am MacBook: Pfeiltasten zielen (mit Umschalt schneller), A und D fahren, Leertaste feuert, W öffnet die Waffen, F dreht das Rohr um, M zeigt die ganze Karte.</li>
         <li>Bei einer fairen Runde haben alle dieselben Waffen und keine Upgrades.</li>
       </ol>
       <button class="big hot" data-home>Alles klar</button>

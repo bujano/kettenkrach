@@ -62,7 +62,7 @@ const E = (() => {
   ];
   function create(g) {
     const n = g.seats.length, W = 1100 + n * 150;
-    const S = { r: g.seed | 0, W, top: new Float64Array(W + 1), tanks: [], act: 0, turn: 0, round: 1, wind: 0, shots: [], fires: [], queue: [], mines: [], crate: null, phase: 'aim', t: 0, quiet: 0, win: null, ev: [], teams: !!g.tm };
+    const S = { r: g.seed | 0, W, top: new Float64Array(W + 1), tanks: [], act: 0, turn: 0, round: 1, wind: 0, shots: [], fires: [], queue: [], mines: [], kegs: [], g: G, sky: '', crate: null, phase: 'aim', t: 0, quiet: 0, win: null, ev: [], teams: !!g.tm };
     const m = MAPS[g.map] || MAPS[0], ph = [rnd(S) * 6, rnd(S) * 6, rnd(S) * 6], k = 0.85 + rnd(S) * .3;
     for (let x = 0; x <= W; x++) {
       let y = 660;
@@ -77,11 +77,12 @@ const E = (() => {
         const d = Math.abs(c - x), w = d < 28 ? 1 : (60 - d) / 32; S.top[c] = S.top[c] * (1 - w) + h * w;
       }
       const q = g.seats[i], u = q.u || [0, 0, 0, 0, 0], lv = q.lv || 1, mx = 100 + 4 * u[0];
-      S.tanks.push({ i, team: g.tm ? i % 2 : i, x, y: h, vy: 0, hp: mx, mx, sh: 0, ice: 0, fuel: 100 + 14 * u[1], u, ang: x < W / 2 ? 55 : 125, pow: 60, alive: true, dmg: 0, kills: 0, out: 0, am: WEAPONS.map((w, j) => (w.lv || 1) > lv ? 0 : w.n < 0 ? -1 : w.n + (EXTRA.indexOf(j) >= 0 && EXTRA.indexOf(j) < u[3] ? w.n : 0)) });
+      S.tanks.push({ i, team: g.tm ? i % 2 : i, x, y: h, vy: 0, hp: mx, mx, sh: 0, ice: 0, fuel: 100 + 14 * u[1], u, ang: x < W / 2 ? 55 : 125, pow: 60, alive: true, dmg: 0, kills: 0, st: { c: 0, w: [], far: 0 }, out: 0, am: WEAPONS.map((w, j) => (w.lv || 1) > lv ? 0 : w.n < 0 ? -1 : w.n + (EXTRA.indexOf(j) >= 0 && EXTRA.indexOf(j) < u[3] ? w.n : 0)) });
     }
+    for (let i = 0; i < 1 + n; i++) { const x = Math.round(50 + rnd(S) * (W - 100)); if (S.tanks.every(T => Math.abs(T.x - x) > 105) && S.kegs.every(k => Math.abs(k.x - x) > 60)) S.kegs.push({ x, y: S.top[x], vy: 0, on: 0 }); }
     S.base = Float64Array.from(S.top); newWind(S); return S;
   }
-  const newWind = S => { S.wind = Math.round((rnd(S) * 2 - 1) * 20); };
+  const newWind = S => { S.wind = Math.round((rnd(S) * 2 - 1) * (S.sky === 'storm' ? 32 : 20)); };
   const gy = (S, x) => S.top[clamp(Math.round(x), 0, S.W)];
   const enc = a => a ? [a.w, a.a, a.p, a.x].map(Math.round).join() : '-';
   function dec(S, s) {
@@ -101,7 +102,7 @@ const E = (() => {
     T.x = a.x; T.y = gy(S, a.x); T.ice = 0; T.ang = a.a; T.pow = a.p; S.last = a;
     const C = S.crate;
     if (C && C.x > Math.min(from, T.x) - 24 && C.x < Math.max(from, T.x) + 24 && Math.abs(C.y - gy(S, C.x)) < 5) grab(S, T);
-    const w = WEAPONS[a.w]; if (T.am[a.w] > 0) T.am[a.w]--;
+    const w = WEAPONS[a.w]; if (T.am[a.w] > 0) T.am[a.w]--; if (!T.st.w.includes(a.w)) T.st.w.push(a.w);
     const m = muzzle(T, a.a), sp = a.p * V * (w.k === 'moon' ? MOON : 1);
     const sh = d => S.shots.push({ k: w.k, w: a.w, x: m.x, y: m.y, vx: cos(rad(a.a + d)) * sp, vy: -sin(rad(a.a + d)) * sp, o: S.act, age: 0, n: 3, st: 0, ax: w.k === 'boomer' ? -cos(rad(a.a + d)) * sp * BACK : 0 });
     if (w.k === 'shield') { T.sh = Math.min(70, T.sh + 45); S.ev.push({ e: 'shield', x: T.x, y: T.y }); return; }
@@ -116,6 +117,7 @@ const E = (() => {
       x += dx; y += dy; if (x < 0 || x > S.W || y > FLOOR || y < -900) break;
       if (y > gy(S, x)) { dig++; if (dig > 45) break; }
       for (const o of S.tanks) if (o.alive && o !== T && !hit.includes(o) && near(o, x, y, 21)) { hit.push(o); }
+      for (const k of S.kegs) if (!k.on && (k.x - x) * (k.x - x) + (k.y - 14 - y) * (k.y - 14 - y) < 280) k.on = S.t + 6;
     }
     S.ev.push({ e: 'beam', x: m.x, y: m.y, x2: x, y2: y });
     for (const o of hit) hurt(S, o, w.d, S.act);
@@ -126,12 +128,12 @@ const E = (() => {
     if (!T.alive) return; const O = S.tanks[o]; if (S.round > 8) d *= 2;
     if (o === T.i || fall) d *= 1 - .15 * T.u[4]; if (O && o !== T.i && !fall) d *= 1 + .03 * O.u[2];
     d = Math.max(1, Math.round(d)); if (T.sh > 0) { const b = Math.min(T.sh, d); T.sh -= b; d -= b; S.ev.push({ e: 'block', x: T.x, y: T.y, d: b }); if (d < 1) return; }
-    d = Math.min(T.hp, d); T.hp -= d; if (O && O.team !== T.team) O.dmg += d;
+    d = Math.min(T.hp, d); T.hp -= d; if (O && O.team !== T.team) { O.dmg += d; O.st.far = Math.max(O.st.far, Math.round(Math.abs(O.x - T.x))); }
     S.ev.push({ e: 'hurt', i: T.i, x: T.x, y: T.y, d });
     if (T.hp <= 0) { T.alive = false; T.out = S.turn + 1; if (O && O.team !== T.team) O.kills++; S.queue.push({ at: S.t + 35, x: T.x, y: T.y - 10, k: 'death', o }); }
   }
   function grab(S, T) {
-    const C = S.crate; if (!C) return; S.crate = null;
+    const C = S.crate; if (!C) return; S.crate = null; T.st.c++;
     if (C.k < 0) { T.hp = Math.min(T.mx, T.hp + 25); } else T.am[C.k]++;
     S.ev.push({ e: 'grab', x: C.x, y: C.y, k: C.k, i: T.i });
   }
@@ -147,6 +149,7 @@ const E = (() => {
       if (l < r + 15) hurt(S, T, d * (1 - .65 * Math.max(0, l - 20) / (r + 1)), o);
     }
     for (const m of S.mines) if (!m.on && (m.x - x) * (m.x - x) + (m.y - y) * (m.y - y) < (r + 8) * (r + 8)) m.on = S.t + 8;
+    for (const k of S.kegs) if (!k.on && (k.x - x) * (k.x - x) + (k.y - 14 - y) * (k.y - 14 - y) < (r + 13) * (r + 13)) { k.on = S.t + 9; k.o = o; }
     const C = S.crate, O = S.tanks[o];
     if (C && O && O.alive && (C.x - x) * (C.x - x) + (C.y - 10 - y) * (C.y - 10 - y) < (r + 16) * (r + 16)) grab(S, O);
   }
@@ -213,7 +216,7 @@ const E = (() => {
       for (const T of S.tanks) if (T.alive && near(T, s.x, s.y, 24)) return land(S, s);
       return s.y < gy(S, s.x) || s.n2 > 95 || s.y > FLOOR ? land(S, s) : false;
     }
-    s.vx += (s.k === 'home' || s.k === 'bee' ? 0 : S.wind * .0011) + (s.ax || 0); s.vy += s.k === 'moon' ? G * MOON * MOON : G;
+    s.vx += (s.k === 'home' || s.k === 'bee' ? 0 : S.wind * .0011) + (s.ax || 0); s.vy += s.k === 'moon' ? S.g * MOON * MOON : S.g;
     if (s.k === 'split' && s.vy > 0) {
       S.ev.push({ e: 'pop', x: s.x, y: s.y });
       for (let i = -2; i <= 2; i++) S.shots.push({ k: 'bit', w: s.w, x: s.x, y: s.y, vx: s.vx + i * .85, vy: -1.2 + Math.abs(i) * .3, o: s.o, age: 20, n: 0, st: 0 });
@@ -226,12 +229,13 @@ const E = (() => {
     if ((s.k === 'home' && s.vy > 0) || (s.k === 'bee' && s.age > 32)) {
       let b = null, bd = 1e9; const me = S.tanks[s.o];
       for (const T of S.tanks) if (T.alive && T.team !== me.team) { const d = Math.abs(T.x - s.x) + Math.abs(T.y - s.y) * .4; if (d < bd) { bd = d; b = T; } }
-      if (b && bd < 560) { const a = b.x - s.x, c = b.y - 13 - s.y, l = Math.sqrt(a * a + c * c) + 1; s.vx += a / l * .34; s.vy += c / l * .34 - G * .6; const v = Math.sqrt(s.vx * s.vx + s.vy * s.vy); const mv = s.k === 'bee' ? 6 : 9; if (v > mv) { s.vx *= mv / v; s.vy *= mv / v; } }
+      if (b && bd < 560) { const a = b.x - s.x, c = b.y - 13 - s.y, l = Math.sqrt(a * a + c * c) + 1; s.vx += a / l * .34; s.vy += c / l * .34 - S.g * .6; const v = Math.sqrt(s.vx * s.vx + s.vy * s.vy); const mv = s.k === 'bee' ? 6 : 9; if (v > mv) { s.vx *= mv / v; s.vy *= mv / v; } }
     }
     for (let i = 0; i < 4; i++) {
       const px = s.x, py = s.y; s.x += s.vx / 4; s.y += s.vy / 4;
       if (s.x < -400 || s.x > S.W + 400 || s.y > FLOOR + 60) return true;
       for (const T of S.tanks) if (T.alive && (T.i !== s.o || s.age > 14) && near(T, s.x, s.y, R + 3)) return land(S, s);
+      if (s.age > 5) for (const k of S.kegs) if ((k.x - s.x) * (k.x - s.x) + (k.y - 14 - s.y) * (k.y - 14 - s.y) < 260) return land(S, s);
       if (s.x < 0 || s.x > S.W) continue;
       if (s.y >= gy(S, s.x)) {
         if (s.k === 'roll') { s.st = 'roll'; s.y = gy(S, s.x) - 8; s.vx *= .6; return false; }
@@ -254,7 +258,7 @@ const E = (() => {
       if (q.k === 'death') { boom(S, q.x, q.y, 48, 14, q.o); S.ev.push({ e: 'dead', x: q.x, y: q.y }); }
       else if (q.k === 'bomb') boom(S, q.x, q.y, WEAPONS[q.w].r, WEAPONS[q.w].d, q.o);
       else if (q.k === 'sun') {
-        const w = WEAPONS[q.w]; S.ev.push({ e: 'sun', x: q.x, y: gy(S, q.x) });
+        const w = WEAPONS[q.w]; S.ev.push({ e: 'sun', x: q.x, y: gy(S, q.x) }); for (const k of S.kegs) if (!k.on && Math.abs(k.x - q.x) < w.r + 12) { k.on = S.t + 8; k.o = q.o; }
         for (let c = Math.max(0, Math.ceil(q.x - w.r)); c <= Math.min(S.W, q.x + w.r); c++) S.top[c] = Math.min(FLOOR, S.top[c] + 120 * Math.sqrt(1 - (c - q.x) * (c - q.x) / (w.r * w.r + 1)));
         for (const T of S.tanks) if (T.alive && Math.abs(T.x - q.x) < w.r + 14) hurt(S, T, w.d * (1 - .5 * Math.abs(T.x - q.x) / (w.r + 14)), q.o);
       }
@@ -266,22 +270,27 @@ const E = (() => {
       if (f.y < t - 2) { f.vy += G; f.x += f.vx; f.y = Math.min(f.y + f.vy, gy(S, f.x)); }
       else { f.x += clamp((gy(S, f.x + 5) - gy(S, f.x - 5)) / 10 * 1.6, -1.8, 1.8); f.y = gy(S, f.x); }
     }
-    for (const m of S.mines) m.y = gy(S, m.x);
+    let fall = false; for (const m of S.mines) m.y = gy(S, m.x);
     const pop = S.mines.filter(m => (m.on && S.t >= m.on) || S.tanks.some(T => T.alive && near(T, m.x, m.y - 6, 30)));
     if (pop.length) { S.mines = S.mines.filter(m => !pop.includes(m)); for (const m of pop) boom(S, m.x, m.y - 6, WEAPONS[19].r, WEAPONS[19].d, m.o); }
+    for (const k of S.kegs) { // Knallfässer
+      const t = gy(S, k.x); if (k.y < t - .5) { k.vy += .28; k.y = Math.min(t, k.y + k.vy); fall = true; } else { k.y = t; k.vy = 0; }
+      if (!k.on && S.fires.some(f => Math.abs(f.x - k.x) < 16 && Math.abs(f.y - k.y) < 26)) { k.on = S.t + 20; k.o = S.act; }
+    }
+    const bang = S.kegs.filter(k => k.on && S.t >= k.on);
+    if (bang.length) { S.kegs = S.kegs.filter(k => !bang.includes(k)); for (const k of bang) { S.ev.push({ e: 'keg', x: k.x, y: k.y }); boom(S, k.x, k.y - 12, 62, 26, k.o === undefined ? S.act : k.o); } }
     S.fires = S.fires.filter(f => f.l > 0 && f.x > 0 && f.x < S.W);
     if (S.fires.length && S.t % 14 === 0) for (const T of S.tanks) if (T.alive) { const f = S.fires.find(f => near(T, f.x, f.y - 4, 26)); if (f) hurt(S, T, 4, f.o); }
-    let fall = false;
     for (const T of S.tanks) {
       const t = gy(S, T.x);
       if (T.y < t - .5) { T.vy += .28; T.y += T.vy; fall = true; if (T.y >= t) { T.y = t; if (T.vy > 7) hurt(S, T, (T.vy - 6) * 3, S.act, true); T.vy = 0; } } else { T.y = t; T.vy = 0; }
     }
     const C = S.crate; if (C) { const t = gy(S, C.x); if (C.y < t) { C.y = Math.min(t, C.y + 3.2); fall = true; } else C.y = t; }
-    if (S.shots.length || S.fires.length || S.queue.length || fall || S.mines.some(m => m.on)) S.quiet = 0; else if (++S.quiet > 32) next(S);
+    if (S.shots.length || S.fires.length || S.queue.length || fall || S.mines.some(m => m.on) || S.kegs.some(k => k.on)) S.quiet = 0; else if (++S.quiet > 32) next(S);
     if (S.t > 2400) { S.shots = []; S.fires = []; S.queue = []; }
   }
   function next(S) {
-    for (const m of S.mines) m.on = 0;
+    for (const m of S.mines) m.on = 0; for (const k of S.kegs) k.on = 0; const before = S.round;
     const live = S.tanks.filter(T => T.alive), teams = [...new Set(live.map(T => T.team))];
     S.turn++; S.last = null;
     if (teams.length < 2 || S.turn >= 150) {
@@ -290,6 +299,7 @@ const E = (() => {
       return;
     }
     do { S.act++; if (S.act >= S.tanks.length) { S.act = 0; S.round++; } } while (!S.tanks[S.act].alive);
+    if (S.round !== before) { S.sky = S.round % 3 ? '' : rnd(S) < .5 ? 'storm' : 'light'; S.g = S.sky === 'light' ? G * .6 : G; S.skyTurn = S.turn; }
     newWind(S);
     if (!S.crate && S.turn > 1 && rnd(S) < .4) S.crate = { x: Math.round(60 + rnd(S) * (S.W - 120)), y: -60, k: rnd(S) < .3 ? -1 : 1 + Math.floor(rnd(S) * (WEAPONS.length - 1)) };
     if (S.crate) S.crate.y = gy(S, S.crate.x); // landet sofort; die Anzeige lässt sie einschweben
@@ -305,7 +315,7 @@ const E = (() => {
     let best = null, bs = 1e9;
     for (let a = 16; a <= 164; a += 4) for (let p = 26; p <= 100; p += 3) {
       const m = muzzle(T, a); let x = m.x, y = m.y, vx = cos(rad(a)) * p * V, vy = -sin(rad(a)) * p * V, i = 0;
-      while (i++ < 400) { vx += S.wind * .0011; vy += G; x += vx; y += vy; if (x < 0 || x > S.W || y > gy(S, x) || near(F, x, y, 21)) break; }
+      while (i++ < 400) { vx += S.wind * .0011; vy += S.g; x += vx; y += vy; if (x < 0 || x > S.W || y > gy(S, x) || near(F, x, y, 21)) break; }
       const d = Math.abs(F.x - x) + Math.abs(F.y - 13 - y), own = Math.abs(T.x - x); if (d + (own < 90 ? 400 : 0) < bs) { bs = d + (own < 90 ? 400 : 0); best = { a, p }; }
     }
     if (T.hp < 60 && !T.sh && T.am[17] && Math.random() < .5) return enc({ w: 17, a: T.ang, p: 60, x: T.x });
