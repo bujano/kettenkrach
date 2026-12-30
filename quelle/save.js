@@ -1,7 +1,7 @@
 // ---------- Spielstand: Level, Schrauben, Upgrades ----------
 // Liegt immer auf dem Handy. Ist CLOUD gesetzt (Adresse einer Firebase Realtime Database),
 // wird er zusätzlich online unter einem zufälligen, 16-stelligen Code gesichert.
-const CLOUD = '';
+const CLOUD = 'https://kettenkrach-default-rtdb.europe-west1.firebasedatabase.app';
 const HATS = [{ name: 'Ohne', lv: 1 }, { name: 'Wollmütze', lv: 3 }, { name: 'Bauhelm', lv: 5 }, { name: 'Propeller', lv: 8 }, { name: 'Zylinder', lv: 11 }, { name: 'Krone', lv: 15 }];
 const Save = (() => {
   const ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', COST = [40, 70, 110, 160, 220], MAX = 30, base = window.KK_CLOUD || CLOUD;
@@ -24,7 +24,7 @@ const Save = (() => {
         if (o && (o.xp > d.xp || (o.xp === d.xp && o.t > d.t))) { d = o; keep(); }
         else if ((!o && d.xp > 0) || (o && (o.xp !== d.xp || o.t !== d.t))) { const r = await fetch(url(code), { method: 'PUT', body: JSON.stringify({ v: 1, xp: d.xp, t: d.t, d: JSON.stringify(d) }) }); if (!r.ok) throw new Error(r.status); }
         state = 'ok';
-      } catch (e) { state = 'off'; }
+      } catch (e) { state = /^40[13]$/.test(e.message) ? 'deny' : 'off'; }
       running = null; listen();
     })(); return running;
   }

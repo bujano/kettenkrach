@@ -561,7 +561,7 @@ const Net = (() => {
 // ---------- Spielstand: Level, Schrauben, Upgrades ----------
 // Liegt immer auf dem Handy. Ist CLOUD gesetzt (Adresse einer Firebase Realtime Database),
 // wird er zusätzlich online unter einem zufälligen, 16-stelligen Code gesichert.
-const CLOUD = '';
+const CLOUD = 'https://kettenkrach-default-rtdb.europe-west1.firebasedatabase.app';
 const HATS = [{ name: 'Ohne', lv: 1 }, { name: 'Wollmütze', lv: 3 }, { name: 'Bauhelm', lv: 5 }, { name: 'Propeller', lv: 8 }, { name: 'Zylinder', lv: 11 }, { name: 'Krone', lv: 15 }];
 const Save = (() => {
   const ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', COST = [40, 70, 110, 160, 220], MAX = 30, base = window.KK_CLOUD || CLOUD;
@@ -584,7 +584,7 @@ const Save = (() => {
         if (o && (o.xp > d.xp || (o.xp === d.xp && o.t > d.t))) { d = o; keep(); }
         else if ((!o && d.xp > 0) || (o && (o.xp !== d.xp || o.t !== d.t))) { const r = await fetch(url(code), { method: 'PUT', body: JSON.stringify({ v: 1, xp: d.xp, t: d.t, d: JSON.stringify(d) }) }); if (!r.ok) throw new Error(r.status); }
         state = 'ok';
-      } catch (e) { state = 'off'; }
+      } catch (e) { state = /^40[13]$/.test(e.message) ? 'deny' : 'off'; }
       running = null; listen();
     })(); return running;
   }
@@ -984,7 +984,7 @@ function shopUI() {
   $('big').replaceChildren(tankIcon(me.sp, me.sp, { hat: d.hat, u: d.u }));
   $('ups').replaceChildren(...E.UPS.map((u, i) => { const li = document.createElement('li'), n = d.u[i], b = document.createElement('button'), p = document.createElement('p'); p.innerHTML = `<b>${u.name}</b><small>${u.txt}</small><i>${[0, 1, 2, 3, 4].map(k => `<s${k < n ? ' class="on"' : ''}></s>`).join('')}</i>`; b.textContent = n >= 5 ? 'Voll' : Save.COST[n]; b.setAttribute('aria-label', n >= 5 ? u.name + ' voll ausgebaut' : `${u.name} verbessern für ${Save.COST[n]} Schrauben`); b.disabled = n >= 5 || c < Save.COST[n]; b.onclick = () => { if (Save.buy(i)) { tone(500, 900, .15, 'triangle', .2); lvUI(); } }; li.append(p, b); return li; }));
   $('hats').replaceChildren(...HATS.map((h, i) => { const b = document.createElement('button'), t = document.createElement('small'); t.textContent = l.l < h.lv ? 'Level ' + h.lv : h.name; b.disabled = l.l < h.lv; b.setAttribute('aria-pressed', d.hat === i); b.append(tankIcon(me.sp, me.sp, { hat: i }), t); b.onclick = () => { Save.set({ hat: i }); kindsUI(); lvUI(); }; return b; }));
-  $('cloud').hidden = !Save.online; $('cT').textContent = !Save.online ? 'Dein Spielstand ist auf diesem Gerät gespeichert.' : { ok: 'Online gespeichert. Mit diesem Code spielst du auf jedem Gerät weiter. Heb ihn gut auf und zeig ihn niemandem:', off: 'Gerade keine Verbindung. Dein Stand liegt auf dem Handy und wird später hochgeladen.', wait: 'Verbinde mit dem Online-Speicher …' }[Save.state()]; $('cC').textContent = Save.code();
+  $('cloud').hidden = !Save.online; $('cT').textContent = !Save.online ? 'Dein Spielstand ist auf diesem Gerät gespeichert.' : { ok: 'Online gespeichert. Mit diesem Code spielst du auf jedem Gerät weiter. Heb ihn gut auf und zeig ihn niemandem:', off: 'Gerade keine Verbindung. Dein Stand liegt auf dem Handy und wird später hochgeladen.', deny: 'Die Datenbank lehnt das Speichern ab. Dein Stand liegt sicher auf dem Handy. Bitte prüfe die Regeln in Firebase.', wait: 'Verbinde mit dem Online-Speicher …' }[Save.state()]; $('cC').textContent = Save.code();
 }
 $('bShop').onclick = () => { show('shop'); shopUI(); };
 $('cCopy').onclick = async () => { try { await navigator.clipboard.writeText(Save.code()); $('cM').textContent = 'Code kopiert.'; } catch (e) { $('cM').textContent = 'Kopieren klappt hier nicht. Schreib den Code ab.'; } };
