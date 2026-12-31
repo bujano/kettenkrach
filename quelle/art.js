@@ -61,6 +61,20 @@ function drawHat(c, h, kind, t) {
   c.restore();
 }
 
+// Grüße für zwischendurch: Lachen, Staunen, Wut, Weinen, Lässig, Herz
+const MOODS = ['Lachen', 'Staunen', 'Wut', 'Weinen', 'Lässig', 'Herz'];
+function drawMood(c, i) { // Radius 16 um den Ursprung
+  const O = '#2b1c30', f = ['#ffd13f', '#ffd13f', '#ff6a4d', '#7cc4ff', '#ffd13f', '#ffb3cd'][i], q = c.createRadialGradient(-5, -7, 2, 0, 0, 17); q.addColorStop(0, '#fff6cf'); q.addColorStop(.35, f); q.addColorStop(1, f);
+  disc(c, 0, 0, 16, O); disc(c, 0, 0, 14.3, q); c.lineCap = 'round'; c.lineJoin = 'round'; c.strokeStyle = O; c.fillStyle = O; c.lineWidth = 2.4;
+  const arc = (x, y, r, a, b) => { c.beginPath(); c.arc(x, y, r, a, b); c.stroke(); };
+  if (i === 0) { arc(-5.5, -2, 3, Math.PI, 0); arc(5.5, -2, 3, Math.PI, 0); c.beginPath(); c.arc(0, 2.5, 7.5, 0, Math.PI); c.closePath(); c.fill(); c.save(); c.clip(); disc(c, 0, 11, 5, '#ff6f7d'); c.restore(); }
+  if (i === 1) { disc(c, -5.5, -3.5, 3.6, '#fff'); disc(c, 5.5, -3.5, 3.6, '#fff'); disc(c, -5.5, -3.5, 1.8, O); disc(c, 5.5, -3.5, 1.8, O); c.beginPath(); c.ellipse(0, 7, 3.4, 4.4, 0, 0, TAU); c.fill(); }
+  if (i === 2) { c.beginPath(); c.moveTo(-10, -7); c.lineTo(-3, -3.5); c.moveTo(10, -7); c.lineTo(3, -3.5); c.stroke(); disc(c, -5.5, -.5, 2, O); disc(c, 5.5, -.5, 2, O); arc(0, 11, 5.5, Math.PI * 1.15, Math.PI * 1.85); }
+  if (i === 3) { arc(-5.5, -4, 3, .2, Math.PI - .2); arc(5.5, -4, 3, .2, Math.PI - .2); arc(0, 11, 5, Math.PI * 1.15, Math.PI * 1.85); for (const x of [-7, 7]) { c.fillStyle = '#fff'; c.beginPath(); c.moveTo(x, 0); c.quadraticCurveTo(x + 4, 6, x, 7.500); c.quadraticCurveTo(x - 4, 6, x, 0); c.fill(); } }
+  if (i === 4) { rr(c, -11.5, -7, 10, 7, 3, O); rr(c, 1.5, -7, 10, 7, 3, O); c.fillRect(-3, -6, 6, 2.2); c.fillStyle = '#fff9'; c.fillRect(-9.5, -5.5, 3, 2); c.fillRect(3.5, -5.5, 3, 2); arc(1, 3, 6, .25, Math.PI - .9); }
+  if (i === 5) { c.fillStyle = '#e8384a'; c.beginPath(); c.moveTo(0, 9.5); c.bezierCurveTo(-16, -1, -8, -12, 0, -4); c.bezierCurveTo(8, -12, 16, -1, 0, 9.5); c.fill(); c.fillStyle = '#fff9'; c.beginPath(); c.ellipse(-4.5, -3.5, 2.4, 1.6, -.6, 0, TAU); c.fill(); }
+}
+
 function drawMine(c, t, on) { rr(c, -12, -6, 24, 7, 3, '#2b1c30'); c.fillStyle = '#5d4a78'; c.beginPath(); c.arc(0, -5, 8, Math.PI, 0); c.fill(); c.strokeStyle = '#fff'; c.lineWidth = 1.3; for (const x of [-3.5, 3.5]) { c.beginPath(); c.arc(x, -7.5, 1.8, .2, 2.9); c.stroke(); } disc(c, 0, -14, 2.4, on || Math.sin(t * 5) > .4 ? '#ff4a4a' : '#7a2a35'); }
 
 // Bewuchs der Karten, verschwindet, wo der Boden aufgerissen wurde

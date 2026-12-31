@@ -33,6 +33,7 @@
     <div class="ctl"><button data-h="ang,1" aria-label="Rohr nach links drehen">↺</button><div data-s="ang"><small>Winkel</small><b id="vAng">45°</b></div><button data-h="ang,-1" aria-label="Rohr nach rechts drehen">↻</button></div>
     <div class="ctl"><button data-h="pow,-1" aria-label="Weniger Kraft">−</button><div data-s="pow"><small>Kraft</small><b id="vPow">60</b></div><button data-h="pow,1" aria-label="Mehr Kraft">+</button></div>
     <button id="bFire">Feuer!</button>
+    <div id="emo" role="group" aria-label="Grüße" hidden></div>
   </section>
   <section id="weap" class="over" hidden><div class="card"><header><h2>Waffe wählen</h2><button class="x" data-close aria-label="Schließen">×</button></header><div id="wList"></div></div></section>
   <section id="menu">
@@ -52,7 +53,7 @@
       <header><h2>An einem Handy</h2><button class="x" data-home aria-label="Zurück">×</button></header>
       <div class="opt"><span>Menschen</span><div class="num" id="oH"></div></div>
       <div class="opts"></div>
-      <button class="big hot" id="bGo">Los geht's</button>
+      <div id="go"><button class="big hot" id="bGo">Los geht's</button><button class="big calm" id="bRange">Übungsplatz<span>: alle Waffen testen</span></button></div>
     </div>
     <div class="card" id="lobby" hidden>
       <header><h2>Raum <b id="rc"></b></h2><button class="x" id="bLeave" aria-label="Raum verlassen">×</button></header>
@@ -87,6 +88,7 @@
         <li>Ab Runde 9 zählt jeder Treffer doppelt.</li>
         <li>Jede Runde bringt Punkte und Schrauben. Neue Level schalten Waffen und Kopfschmuck frei, Schrauben kaufen Upgrades in der Werkstatt.</li>
         <li class="keys">Am MacBook: Pfeiltasten zielen (mit Umschalt schneller), A und D fahren, Leertaste feuert, W öffnet die Waffen, F dreht das Rohr um, M zeigt die ganze Karte.</li>
+        <li>Online kannst du beim Warten Grüße schicken. Auf dem Übungsplatz probierst du alle Waffen ohne Risiko aus.</li>
         <li>Bei einer fairen Runde haben alle dieselben Waffen und keine Upgrades.</li>
       </ol>
       <button class="big hot" data-home>Alles klar</button>

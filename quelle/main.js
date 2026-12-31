@@ -72,10 +72,15 @@ function newTurn() { // einmal pro Zug, sobald gezielt werden darf
   if (!idle() || aimTurn === done) return; aimTurn = done; turnAt = Date.now(); const i = active(), T = S.tanks[i];
   aim = { w: aim.w, a: Math.round(T.ang), p: Math.round(T.pow), x: Math.round(T.x), x0: Math.round(T.x), fuel: T.ice ? 0 : T.fuel }; if (mem[i]) aim.w = mem[i]; if (!T.am[aim.w]) aim.w = 0;
   cam.wide = false; cam.tz = baseZ(); look(T.x, T.y - lift()); if (S.crate && S.crate.seen !== 1) { S.crate.seen = 1; crateDrop = 1; }
-  if (mode !== 'demo') { if (isMine(i)) { toast(mode === 'local' && g.seats.filter(s => !s.bot).length > 1 ? nameOf(i) + ' ist dran' : 'Du bist dran!'); tone(520, 780, .16, 'triangle', .2); } else if (S.round === 9 && S.turn % S.tanks.length === 0) toast('Doppelter Schaden!'); if (S.sky && S.skyTurn === S.turn) toast(S.sky === 'storm' ? 'Sturmrunde!' : 'Schweberunde!', 2600); }
+  if (mode !== 'demo') { if (g.tr) { /* keine Ansage */ } else if (isMine(i)) { toast(mode === 'local' && g.seats.filter(s => !s.bot).length > 1 ? nameOf(i) + ' ist dran' : 'Du bist dran!'); tone(520, 780, .16, 'triangle', .2); } else if (S.round === 9 && S.turn % S.tanks.length === 0) toast('Doppelter Schaden!'); if (S.sky && S.skyTurn === S.turn) toast(S.sky === 'storm' ? 'Sturmrunde!' : 'Schweberunde!', 2600); }
   weapUI(); hudUI();
 }
 const mem = {};
+// Grüße: laufen nur über die Anwesenheit, nie über den Spielstand
+const moods = {}, moodSeen = new Map(); let moodNr = 0, moodAt = 0;
+function sayMood(i) { const now = Date.now(), k = g.seats.findIndex(s => s.p === me.p); if (!net || mode !== 'net' || k < 0 || now - moodAt < 1500) return; moodAt = now; net.presence({ mood: [g.id, ++moodNr + now % 1e6 * 1000, i] }); moods[k] = { i, t: 0 }; tone(520, 760, .1, 'triangle', .14); }
+function hearMoods(ps) { for (const q of ps) { const m = q.d.mood; if (q.me || !Array.isArray(m) || m[0] !== g.id || !Number.isInteger(m[1]) || !Number.isInteger(m[2]) || m[2] < 0 || m[2] > 5) continue; const old = moodSeen.get(q.p); moodSeen.set(q.p, m[1]); if (old === m[1] || (old === undefined && Date.now() - q.at > 3000)) continue; const k = g.seats.findIndex(s => s.p === q.p); if (k >= 0) { moods[k] = { i: m[2], t: 0 }; tone(620, 900, .1, 'triangle', .12); } } }
+$('emo').replaceChildren(...MOODS.map((n, i) => { const b = document.createElement('button'), c = document.createElement('canvas'); c.width = c.height = 108; const k = c.getContext('2d'); k.scale(3, 3); k.translate(18, 18); drawMood(k, i); b.setAttribute('aria-label', n); b.append(c); b.onclick = () => sayMood(i); return b; }));
 let toastT = 0; function toast(t, ms = 1500) { $('toast').textContent = t; $('toast').classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => $('toast').classList.remove('on'), ms); }
 
 // ---------- Online: jeder veröffentlicht seinen Stand, der erste Anwesende bestätigt Züge ----------
@@ -106,6 +111,7 @@ function netTick() {
   if (bg && (mode !== 'net' || bg.id !== g.id)) { if (!(bg.id === leftGame)) { begin(bg, bl, 'net'); publish(); if (!g.seats.some(s => s.p === me.p)) toast('Du schaust zu', 2500); } }
   else if (mode === 'net' && bl !== log) { const ok = log.every((a, i) => a === bl[i]); if (ok) log = bl.slice(); else begin(g, bl, 'net'); publish(); }
   if (mode !== 'net') { lobbyUI(ps); return; }
+  hearMoods(ps);
   if (idle() && iAmHost()) {
     const i = active(), s = g.seats[i], late = (now - turnAt) / 1000;
     if (s.bot) bot(); else if (s.p !== me.p) {
@@ -142,6 +148,7 @@ function startNet() {
 }
 function fill(seats, n) { for (let i = 0; i < n && seats.length < 6; i++) seats.push({ p: 'bot' + i, nm: BOTS[i], sp: (i * 2 + 1 + me.sp) % 6, bot: true, lv: stats().lv, u: cfg.skill === 2 ? stats().u : [0, 0, 0, 0, 0], h: (i * 2 + 1) % 6 }); }
 const makeGame = (seats, n) => ({ v: VER, id: rid(), n, seed: Math.floor(Math.random() * 2147483647), map: cfg.map < 0 ? Math.floor(Math.random() * E.MAPS.length) : cfg.map, tm: cfg.tm && seats.length > 2, skill: cfg.skill, seats: cfg.fair ? seats.map(s => ({ ...s, lv: 30, u: [0, 0, 0, 0, 0] })) : seats });
+function startRange() { const l = stats(), z = { bot: true, lv: 1, u: [0, 0, 0, 0, 0], h: 0 }; delete mem[0]; begin({ ...makeGame([{ p: 'l0', nm: me.nm || 'Du', sp: me.sp, bot: false, ...l }, ...[1, 2, 3].map(i => ({ p: 'z' + i, nm: 'Ziel ' + i, sp: (me.sp + i) % 6, ...z }))], 1), tr: 1, tm: false }, [], 'local'); toast('Übungsplatz', 2200); }
 function startLocal() { const seats = []; for (let i = 0; i < humans; i++) seats.push({ p: 'l' + i, nm: i ? 'Spieler ' + (i + 1) : me.nm || 'Spieler 1', sp: (me.sp + i) % 6, bot: false, ...stats(), h: i ? (stats().h + i) % 6 : stats().h }); fill(seats, cfg.bots); if (seats.length < 2) fill(seats, 1); for (const k in mem) delete mem[k]; begin(makeGame(seats, 1), [], 'local'); }
 function demo() { mode = 'demo'; const seats = []; for (let i = 0; i < 4; i++) seats.push({ p: 'd' + i, nm: '', sp: (i * 2 + (i > 2 ? 1 : 0)) % 6, bot: true, lv: 30, u: [4, 3, 3, 0, 0], h: (i * 2 + 1) % 6 }); begin({ v: VER, id: 'demo', n: 0, seed: Math.floor(Math.random() * 1e9), map: Math.floor(Math.random() * E.MAPS.length), tm: false, skill: 1, seats }, [], 'demo'); }
 
@@ -185,10 +192,10 @@ let hk = '';
 function hudUI() {
   if (mode === 'demo') return; const i = active(), my = myTurn(), left = Math.max(0, Math.ceil(TURN - (Date.now() - turnAt) / 1000)), run = S.phase === 'run';
   const k = [i, my, run, S.wind, aim.a, aim.p, aim.fuel, mode === 'net' ? left : 0, sentTurn, S.phase].join(); if (k === hk) return; hk = k;
-  $('who').textContent = S.phase === 'over' ? 'Vorbei' : my ? (mode === 'net' ? 'Du bist dran' : nameOf(i)) : nameOf(i); $('who').style.color = COL[i][1];
+  $('who').textContent = g.tr ? 'Übungsplatz' : S.phase === 'over' ? 'Vorbei' : my ? (mode === 'net' ? 'Du bist dran' : nameOf(i)) : nameOf(i); $('who').style.color = COL[i][1];
   $('wind').querySelector('b').textContent = Math.abs(S.wind); $('wind').querySelector('svg').style.cssText = `transform:scaleX(${S.wind < 0 ? -1 : 1});opacity:${S.wind ? 1 : .25}`;
   $('clock').hidden = mode !== 'net' || !idle(); $('clock').textContent = left; $('clock').classList.toggle('low', left <= 10);
-  $('panel').classList.toggle('off', !my); $('vAng').textContent = (aim.a <= 90 ? aim.a : 180 - aim.a) + '°'; $('vPow').textContent = aim.p; $('fuelBar').style.width = aim.fuel / S.tanks[i].fuel * 100 + '%';
+  $('panel').classList.toggle('off', !my); $('emo').hidden = mode !== 'net' || my || S.phase === 'over' || !g.seats.some(s => s.p === me.p); $('vAng').textContent = (aim.a <= 90 ? aim.a : 180 - aim.a) + '°'; $('vPow').textContent = aim.p; $('fuelBar').style.width = aim.fuel / S.tanks[i].fuel * 100 + '%';
 }
 function endUI() {
   overShown = true; const nm = i => nameOf(i), win = S.win, mineWin = S.tanks.some((T, i) => T.team === win && (mode === 'net' ? g.seats[i].p === me.p : !g.seats[i].bot));
@@ -229,11 +236,11 @@ $('code').oninput = e => { e.target.value = e.target.value.toUpperCase().replace
 $('code').onkeydown = e => { if (e.key === 'Enter') $('bJoin').click(); };
 $('bNew').onclick = () => { let c = ''; for (let i = 0; i < 4; i++) c += 'ABCDEFGHKLMNPRSTUVWXYZ'[Math.floor(Math.random() * 22)]; enter(c, true); };
 $('bJoin').onclick = () => enter($('code').value, false); $('bLocal').onclick = () => { optsUI(); show('setup'); }; $('bHelp').onclick = () => show('help');
-$('bGo').onclick = startLocal; $('bStart').onclick = startNet; $('bLeave').onclick = leave;
+$('bGo').onclick = startLocal; $('bRange').onclick = startRange; $('bStart').onclick = startNet; $('bLeave').onclick = leave;
 for (const b of document.querySelectorAll('[data-home]')) b.onclick = () => show('home'); for (const b of document.querySelectorAll('[data-close]')) b.onclick = closeOver;
 for (const id of ['weap', 'pause']) $(id).onclick = e => { if (e.target === $(id)) closeOver(); };
-$('bWeap').onclick = () => { if (myTurn()) { weapUI(); $('weap').hidden = false; } }; $('bFire').onclick = fire;
-$('bMenu').onclick = () => { $('pMsg').textContent = mode === 'net' ? `Raum ${code}. Das Spiel läuft weiter, während das Menü offen ist.` : `Karte: ${E.MAPS[g.map].name}, Runde ${S.round}`; $('pause').hidden = false; };
+$('bWeap').onclick = () => { if (myTurn()) { weapUI(); $('weap').hidden = false; } }; $('bFire').onclick = () => { if (mode === 'net' && Date.now() - turnAt < 700) return; fire(); };
+$('bMenu').onclick = () => { $('pMsg').textContent = mode === 'net' ? `Raum ${code}. Das Spiel läuft weiter, während das Menü offen ist.` : g.tr ? 'Übungsplatz: alle Waffen, unbegrenzte Munition, keine Punkte. Getroffene Ziele kommen woanders wieder.' : `Karte: ${E.MAPS[g.map].name}, Runde ${S.round}`; $('pause').hidden = false; };
 const snd = () => { $('bSnd').textContent = mute ? 'Ton ist aus' : 'Ton ist an'; }; snd(); $('bSnd').onclick = () => { mute = !mute; LS('mute', mute); wake(); snd(); };
 const out = () => { if (net) leave(); else home(); }; $('bQuit').onclick = out; $('bOut').onclick = out;
 $('bAgain').onclick = () => { if (mode === 'net') startNet(); else startLocal(); };
@@ -330,6 +337,12 @@ function events() {
     if (e.e === 'shield') { put({ k: 'ring', x: e.x, y: e.y - 15, r: 60, l: .5, c: '#8ee6f5' }); [440, 660].forEach((f, i) => tone(f, f * 1.2, .2, 'sine', .18, i * .1)); }
     if (e.e === 'block') { TXT.push({ x: e.x, y: e.y - 76, s: '-' + e.d, t: 0, c: '#8ee6f5' }); put({ k: 'ring', x: e.x, y: e.y - 15, r: 48, l: .3, c: '#e4fbff' }); tone(900, 500, .12, 'sine', .14); }
     if (e.e === 'mine') { tone(240, 160, .12, 'square', .08); put({ k: 'puff', x: e.x, y: e.y - 5, r: 9, l: .5, c: K.edge }); }
+    if (e.e === 'hurt' && mode !== 'demo' && S.tanks[e.i].team !== S.tanks[S.act].team) {
+      if (feat.turn !== S.turn || feat.g !== g.id) feat = { turn: S.turn, g: g.id, hit: new Set(), ko: 0, said: new Set() }; const T = S.tanks[e.i], A = S.tanks[S.act]; feat.hit.add(e.i); if (!T.alive) feat.ko++;
+      const say = (k, s) => { if (feat.said.has(k)) return; feat.said.add(k); TXT.push({ x: e.x, y: e.y - 118, s, t: -.25, c: '#ffd166', px: 34, n: feat.said.size - 1 }); [660, 880, 1100].forEach((f, i) => tone(f, f, .12, 'triangle', .13, .2 + i * .07)); };
+      if (feat.ko === 2) say('ko', 'Doppel-K. o.!'); else if (feat.hit.size === 2) say('zwei', 'Doppeltreffer!'); else if (feat.hit.size === 3) say('drei', 'Dreifachtreffer!');
+      if (Math.abs(A.x - T.x) > 900) say('weit', 'Weitschuss!'); if (T.alive && T.hp <= 8) say('knapp', 'Gerade noch!');
+    }
     if (e.e === 'hurt') { flash[e.i] = .22; squash[e.i] = .3; if (!calmMotion && mode !== 'demo') { freeze = Math.max(freeze, e.d > 24 ? .09 : .05); if (S.tanks[e.i].hp <= 0) slow = 1; } TXT.push({ x: e.x, y: e.y - 62, s: '-' + e.d, t: 0, c: '#fff' }); tone(300, 140, .1, 'sawtooth', .08); }
     if (e.e === 'heal') { TXT.push({ x: e.x, y: e.y - 62, s: '+35', t: 0, c: '#8affb0' }); [520, 660, 880].forEach((f, i) => tone(f, f, .14, 'triangle', .16, i * .08)); }
     if (e.e === 'grab') { TXT.push({ x: e.x, y: e.y - 40, s: e.k < 0 ? '+25' : E.WEAPONS[e.k].name, t: -.3, c: '#ffe27a' }); [660, 990].forEach((f, i) => tone(f, f, .12, 'triangle', .16, i * .09)); for (let i = 0; i < 12; i++) put({ k: 'bit', x: e.x, y: e.y - 12, vx: R(-120, 120), vy: R(-240, -60), g: 500, r: R(2, 5), l: .8, c: i % 2 ? '#d98b45' : '#ffe27a' }); }
@@ -344,7 +357,7 @@ function events() {
   }
   S.ev = [];
 }
-let hold = 0, blink = 0, freeze = 0, slow = 0, rec = null; const flash = [], trails = {}, squash = [], fell = [];
+let feat = { turn: -1 }, hold = 0, blink = 0, freeze = 0, slow = 0, rec = null; const flash = [], trails = {}, squash = [], fell = [];
 
 function draw(dt) {
   const c = cx, t = T0, shx = cam.shake * Math.sin(t * 71), shy = cam.shake * Math.cos(t * 83), z = cam.z, map = g.map;
@@ -402,7 +415,9 @@ function draw(dt) {
   for (const T of S.tanks) if (T.alive) { const act = aiming && aiming.i === T.i, x = sx(act ? aiming.x : T.x), y = sy(act ? E.gy(S, aiming.x) : T.y) - 58 * z - 14; if (x < -60 || x > VW + 60) continue;
     rr(c, x - 26, y, 52, 10, 5, '#123037'); rr(c, x - 24, y + 2, 48 * T.hp / T.mx, 6, 3, T.hp > T.mx * .55 ? '#5fe08a' : T.hp > T.mx * .25 ? '#ffc42b' : '#ff5b4d'); if (T.sh > 0) rr(c, x - 24, y + 2, 48 * Math.min(1, T.sh / 70), 3, 1.5, '#8ee6f5'); label(nameOf(T.i), x, y - 5, 14, COL[T.i][2]);
     if (idle() && S.act === T.i) { const b = y - 30 + Math.sin(t * 6) * 3; c.fillStyle = '#fff'; c.strokeStyle = '#123037'; c.lineWidth = 4; c.beginPath(); c.moveTo(x - 9, b - 9); c.lineTo(x + 9, b - 9); c.lineTo(x, b + 2); c.closePath(); c.stroke(); c.fill(); } }
-  for (const f of TXT) { f.t += dt; const y = sy(f.y) - Math.max(0, f.t) * 34; c.globalAlpha = Math.min(1, Math.max(0, 1.5 - f.t) * 2); label(f.s, sx(f.x), y, 26 * (f.t < 0 ? 1 : 1 + .7 * Math.max(0, 1 - f.t * 6)), f.c, 6); } c.globalAlpha = 1; TXT = TXT.filter(f => f.t < 1.5);
+  for (const k in moods) { const m = moods[k], T = S.tanks[k]; if (!T || (m.t += dt) > 2.8) { delete moods[k]; continue; } // Sprechblase
+    const a = aiming && aiming.i === T.i, x = E.clamp(sx(a ? aiming.x : T.x), 36, VW - 36), y = Math.max(land() ? 96 : 148, sy(T.y) - 58 * z - 62), q = Math.min(1, m.t * 7) * (1 + .18 * Math.max(0, 1 - m.t * 4)) * Math.min(1, (2.8 - m.t) * 6); c.save(); c.translate(x, y + 26); c.scale(q, q); c.translate(0, -26); c.fillStyle = '#fff4dd'; c.strokeStyle = '#123037'; c.lineWidth = 5; c.lineJoin = 'round'; c.beginPath(); c.roundRect(-25, -25, 50, 46, 15); c.moveTo(-7, 20); c.lineTo(0, 30); c.lineTo(7, 20); c.stroke(); c.fill(); c.translate(0, -2 + (calmMotion ? 0 : Math.sin(m.t * 9) * 1.5)); drawMood(c, m.i); c.restore(); }
+  for (const f of TXT) { f.t += dt; const y = sy(f.y) - Math.max(0, f.t) * 34; c.globalAlpha = Math.min(1, Math.max(0, 1.5 - f.t) * 2); if (f.t < 0 && f.px) continue; let yy = y; if (f.px) { const top = land() ? 92 : 150; f.low ??= y < top + 60; yy = f.low ? Math.max(top, sy(f.y + 118) + 62) + 36 * f.n : Math.max(top + 36, y) - 36 * f.n; } label(f.s, f.px ? E.clamp(sx(f.x), Math.min(VW / 2, 120), Math.max(VW / 2, VW - 120)) : sx(f.x), yy, (f.px || 26) * (f.t < 0 ? 1 : 1 + .7 * Math.max(0, 1 - f.t * 6)), f.c, 6); } c.globalAlpha = 1; TXT = TXT.filter(f => f.t < 1.5);
   const old = myTurn() && trails[active()]; // Spur des letzten eigenen Schusses als Hilfe zum Nachstellen
   if (old && old.pts.length > 4) { const n = old.pts.length; c.fillStyle = '#ffffff'; c.globalAlpha = .55; for (let i = 0; i < n; i += 2) { c.beginPath(); c.arc(sx(old.pts[i][0]), sy(old.pts[i][1]), 2, 0, TAU); c.fill(); } const [X, Y] = old.pts[n - 1], u = sx(X), v = sy(Y); c.globalAlpha = .9; c.lineCap = 'round'; for (const [w, q] of [[7, '#123037'], [3, '#ffd166']]) { c.lineWidth = w; c.strokeStyle = q; c.beginPath(); c.moveTo(u - 7, v - 7); c.lineTo(u + 7, v + 7); c.moveTo(u + 7, v - 7); c.lineTo(u - 7, v + 7); c.stroke(); } label(`${old.a <= 90 ? old.a : 180 - old.a}° / ${old.p}`, u, v - 14, 14, '#ffd166'); c.globalAlpha = 1; }
   if (myTurn()) { // Zielhilfe: nur der Anfang der Flugbahn

@@ -62,7 +62,7 @@ const E = (() => {
   ];
   function create(g) {
     const n = g.seats.length, W = 1100 + n * 150;
-    const S = { r: g.seed | 0, W, top: new Float64Array(W + 1), tanks: [], act: 0, turn: 0, round: 1, wind: 0, shots: [], fires: [], queue: [], mines: [], kegs: [], g: G, sky: '', crate: null, phase: 'aim', t: 0, quiet: 0, win: null, ev: [], teams: !!g.tm };
+    const S = { r: g.seed | 0, W, top: new Float64Array(W + 1), tanks: [], act: 0, turn: 0, round: 1, wind: 0, shots: [], fires: [], queue: [], mines: [], kegs: [], g: G, sky: '', crate: null, phase: 'aim', t: 0, quiet: 0, win: null, ev: [], teams: !!g.tm, tr: !!g.tr };
     const m = MAPS[g.map] || MAPS[0], ph = [rnd(S) * 6, rnd(S) * 6, rnd(S) * 6], k = 0.85 + rnd(S) * .3;
     for (let x = 0; x <= W; x++) {
       let y = 660;
@@ -77,7 +77,7 @@ const E = (() => {
         const d = Math.abs(c - x), w = d < 28 ? 1 : (60 - d) / 32; S.top[c] = S.top[c] * (1 - w) + h * w;
       }
       const q = g.seats[i], u = q.u || [0, 0, 0, 0, 0], lv = q.lv || 1, mx = 100 + 4 * u[0];
-      S.tanks.push({ i, team: g.tm ? i % 2 : i, x, y: h, vy: 0, hp: mx, mx, sh: 0, ice: 0, fuel: 100 + 14 * u[1], u, ang: x < W / 2 ? 55 : 125, pow: 60, alive: true, dmg: 0, kills: 0, st: { c: 0, w: [], far: 0 }, out: 0, am: WEAPONS.map((w, j) => (w.lv || 1) > lv ? 0 : w.n < 0 ? -1 : w.n + (EXTRA.indexOf(j) >= 0 && EXTRA.indexOf(j) < u[3] ? w.n : 0)) });
+      S.tanks.push({ i, team: g.tm ? i % 2 : i, x, y: h, vy: 0, hp: mx, mx, sh: 0, ice: 0, fuel: 100 + 14 * u[1], u, ang: x < W / 2 ? 55 : 125, pow: 60, alive: true, dmg: 0, kills: 0, st: { c: 0, w: [], far: 0 }, out: 0, am: WEAPONS.map((w, j) => g.tr ? -1 : (w.lv || 1) > lv ? 0 : w.n < 0 ? -1 : w.n + (EXTRA.indexOf(j) >= 0 && EXTRA.indexOf(j) < u[3] ? w.n : 0)) });
     }
     for (let i = 0; i < 1 + n; i++) { const x = Math.round(50 + rnd(S) * (W - 100)); if (S.tanks.every(T => Math.abs(T.x - x) > 105) && S.kegs.every(k => Math.abs(k.x - x) > 60)) S.kegs.push({ x, y: S.top[x], vy: 0, on: 0 }); }
     S.base = Float64Array.from(S.top); newWind(S); return S;
@@ -291,6 +291,11 @@ const E = (() => {
   }
   function next(S) {
     for (const m of S.mines) m.on = 0; for (const k of S.kegs) k.on = 0; const before = S.round;
+    if (S.tr) { // Übungsplatz: nur Panzer 0 schießt, getroffene Ziele kommen woanders wieder
+      S.turn++; S.last = null; S.act = 0; S.crate = null;
+      for (const T of S.tanks) { if (!T.alive && T.i) { T.x = Math.round(60 + rnd(S) * (S.W - 120)); T.y = gy(S, T.x); T.vy = 0; T.hp = T.mx; } if (!T.i) T.hp = T.mx; T.alive = true; T.ice = 0; }
+      newWind(S); S.phase = 'aim'; S.t = 0; return;
+    }
     const live = S.tanks.filter(T => T.alive), teams = [...new Set(live.map(T => T.team))];
     S.turn++; S.last = null;
     if (teams.length < 2 || S.turn >= 150) {
