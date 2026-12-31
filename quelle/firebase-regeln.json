@@ -1,5 +1,14 @@
 {
   "rules": {
+    "rooms": {
+      "$code": {
+        ".read": "$code.matches(/^k3[a-z][a-z][a-z][a-z]$/)",
+        "$p": {
+          ".write": "$code.matches(/^k3[a-z][a-z][a-z][a-z]$/) && $p.matches(/^[a-z0-9]+$/) && $p.length <= 12",
+          "$k": { ".validate": "$k.length < 6 && newData.isString() && newData.val().length < 4000" }
+        }
+      }
+    },
     "saves": {
       "$id": {
         ".read": "$id.length === 16 && $id.matches(/^[A-Z2-9]+$/)",

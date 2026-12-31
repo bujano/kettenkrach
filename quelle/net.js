@@ -1,6 +1,7 @@
 // ---------- Online-Verbindung ----------
-// Zwei Wege mit derselben Schnittstelle: presence(patch), peers(), leave().
-// 1. "room" von Claude, wenn die Seite dort läuft. 2. PeerJS (WebRTC), wenn die Datei woanders gehostet ist.
+// Drei Wege mit derselben Schnittstelle: presence(patch), peers(), leave().
+// 1. "room" von Claude, wenn die Seite dort läuft. 2. Räume in der Firebase-Datenbank, sobald deren Regeln sie erlauben:
+// normales HTTPS, klappt daher in jedem Netz. 3. PeerJS (WebRTC) als Ersatz, scheitert zwischen manchen Mobilfunknetzen.
 const Net = (() => {
   let room = null, state = 'wait', onState = () => {};
   const inClaude = !!(window.claude && window.claude.use);
@@ -15,6 +16,41 @@ const Net = (() => {
     r.onPeers(() => {}, bad);
     return { presence: p => { r.presence(p).catch(() => {}); }, ok: () => alive && r.connected(), dead: () => !alive,
       peers: () => r.peers().filter(p => !p.sameTab && p.kind === 'viewer').map(p => ({ d: p.presence, at: p.updatedAt })), leave: () => r.leave().catch(() => {}) };
+  }
+
+  // Firebase: jeder schreibt nur geänderte Felder unter rooms/<Raum>/<Spieler> und hört über EventSource alle anderen
+  const db = window.KK_CLOUD || CLOUD, path = c => `${db}/rooms/k3${c.toLowerCase()}`;
+  async function dbOpen(code) { // true: Regeln erlauben Räume
+    for (let i = 0; i < 2; i++) { const a = new AbortController(), t = setTimeout(() => a.abort(), 6000); try { const r = await fetch(path(code) + '.json?shallow=true', { signal: a.signal, cache: 'no-store' }); if (r.ok) return true; if (r.status === 401 || r.status === 403) return false; } catch (e) {} finally { clearTimeout(t); } }
+    return false;
+  }
+  async function dbRoom(code, create, id) {
+    const mine = {}, sent = {}, seen = new Map(), url = path(code), own = `${url}/${id}.json`; let es = null, last = 0, busy = false, fresh = true, closed = false, first = false, opened = 0;
+    const field = (p, k, v) => { let o = seen.get(p); if (v === null) { if (o) delete o.d[k]; return; } let x; try { x = JSON.parse(v); } catch (e) { return; } if (!o) seen.set(p, o = { d: {}, at: 0 }); o.d[k] = x; };
+    const player = (p, d) => { seen.delete(p); if (d && typeof d === 'object') for (const k in d) field(p, k, d[k]); };
+    const alive = (p, snap) => { const o = seen.get(p); if (o) o.at = snap ? Math.min(Date.now(), (Number(o.d.hb) || 0) * 3000) : Date.now(); };
+    function got(e, patch) {
+      last = Date.now(); let m; try { m = JSON.parse(e.data); } catch (x) { return; } if (!m) return; const w = m.path.split('/').filter(Boolean), d = m.data;
+      if (!w.length) { if (!patch) seen.clear(); for (const p in d || {}) { player(p, d[p]); alive(p, true); } first = true; }
+      else if (w.length === 1) { if (patch) for (const k in d) field(w[0], k, d[k]); else player(w[0], d); alive(w[0]); }
+      else { field(w[0], w[1], d); alive(w[0]); }
+    }
+    function listen() { if (es) es.close(); opened = Date.now(); const s = es = new EventSource(url + '.json'); s.addEventListener('put', e => { if (es === s) got(e, false); }); s.addEventListener('patch', e => { if (es === s) got(e, true); }); s.addEventListener('keep-alive', () => { last = Date.now(); }); }
+    async function push() {
+      if (busy || closed) return; const p = {}; let n = 0;
+      if (fresh) for (const k in mine) { p[k] = JSON.stringify(mine[k]); n++; }
+      else { for (const k in mine) { const j = JSON.stringify(mine[k]); if (sent[k] !== j) { p[k] = j; n++; } } for (const k in sent) if (!(k in mine)) { p[k] = null; n++; } }
+      if (!n) return; busy = true; const a = new AbortController(), t = setTimeout(() => a.abort(), 7000);
+      try { const r = await fetch(own, { method: fresh ? 'PUT' : 'PATCH', body: JSON.stringify(p), signal: a.signal }); if (r.ok) { fresh = false; for (const k in p) if (p[k] === null) delete sent[k]; else sent[k] = p[k]; } } catch (e) {} finally { clearTimeout(t); busy = false; }
+    }
+    const timer = setInterval(() => { push(); const now = Date.now(); if (now - Math.max(last, opened) > 12000) listen(); }, 150), vis = () => { if (!document.hidden && !closed && Date.now() - last > 4000) listen(); };
+    const stop = () => { closed = true; clearInterval(timer); if (es) es.close(); document.removeEventListener('visibilitychange', vis); };
+    document.addEventListener('visibilitychange', vis); listen();
+    const others = () => [...seen].filter(([p, v]) => p !== id && v.d.p), t0 = Date.now(), fail = m => { stop(); throw new Error(m); };
+    while (!first) { if (Date.now() - t0 > 12000) fail('net'); await new Promise(f => setTimeout(f, 80)); }
+    if (!create) while (!others().some(([, v]) => Date.now() - v.at < 6e5)) { if (Date.now() - t0 > 20000) fail('nobody'); await new Promise(f => setTimeout(f, 100)); }
+    return { presence: p => { for (const k in p) if (p[k] === null) delete mine[k]; else mine[k] = p[k]; }, ok: () => Date.now() - last < 9000, dead: () => false,
+      peers: () => others().map(([, v]) => ({ d: v.d, at: v.at })), leave: () => { stop(); fetch(own, { method: 'DELETE', keepalive: true }).catch(() => {}); } };
   }
 
   let lib = null;
@@ -66,7 +102,7 @@ const Net = (() => {
   }
   return {
     inClaude, state: () => state, onState: f => { onState = f; },
-    join: (code, create) => inClaude ? claudeRoom(code) : peerRoom(code, create),
+    join: async (code, create, id) => inClaude ? claudeRoom(code) : await dbOpen(code) ? dbRoom(code, create, id) : peerRoom(code, create),
     announce: o => { if (room) room.presence({ open: o }).catch(() => {}); },
     openGames: () => !room ? [] : room.peers().filter(p => !p.sameTab && p.presence.open && typeof p.presence.open === 'object').map(p => p.presence.open)
       .filter(o => /^[A-Z]{4}$/.test(o.c)).map(o => ({ c: o.c, n: Number(o.n) || 1, nm: String(o.nm || '').slice(0, 14) }))

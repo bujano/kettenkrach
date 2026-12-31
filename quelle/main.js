@@ -10,7 +10,7 @@ const stats = () => ({ lv: Save.level().l, u: Save.get().u.slice(), h: Save.get(
 const BOTS = ['Knirps', 'Rumpel', 'Zwack', 'Mopsi', 'Bolle', 'Fussel'];
 
 // g = Spielbeschreibung, log = alle Züge. Daraus ergibt sich der komplette Spielstand.
-let g = null, S = null, log = [], done = 0, mode = 'demo', turnAt = 0, sentTurn = -1, aim = { w: 0, a: 45, p: 60, x: 0, fuel: 100 }, aimTurn = -1, overShown = false, botPlan = null;
+let myAct = null, g = null, S = null, log = [], done = 0, mode = 'demo', turnAt = 0, sentTurn = -1, aim = { w: 0, a: 45, p: 60, x: 0, fuel: 100 }, aimTurn = -1, overShown = false, botPlan = null;
 let net = null, code = null, creator = false, joinedAt = 0, grace = 0, lastTick = Date.now(), cfg = { map: -1, bots: 0, skill: 1, tm: false, fair: false }, humans = 2, lastPub = '', gone = new Map();
 
 // ---------- Ton ----------
@@ -66,7 +66,7 @@ function commit(a) { if (!idle()) return; log.push(a); publish(); pump(); }
 function fire() {
   if (!myTurn()) return; const a = E.enc(aim); weapClose();
   if (mode === 'local') { sentTurn = done; return commit(a); }
-  sentTurn = done; net.presence({ act: [g.id, done, a] }); if (iAmHost()) commit(a); hudUI();
+  sentTurn = done; myAct = a; net.presence({ act: [g.id, done, a] }); if (iAmHost()) commit(a); hudUI();
 }
 function newTurn() { // einmal pro Zug, sobald gezielt werden darf
   if (!idle() || aimTurn === done) return; aimTurn = done; turnAt = Date.now(); const i = active(), T = S.tanks[i];
@@ -102,7 +102,7 @@ function publish() { if (mode !== 'net' || !net) return; const l = log.join(';')
 function netTick() {
   if (!net) return; const now = Date.now();
   if (now - lastTick > 4000) grace = now + 3000; lastTick = now;
-  net.presence({ hb: Math.floor(now / 3000) });
+  net.presence({ hb: Math.floor(now / 3000) }); if (now - seatAt > 2500) { seatAt = now; LS('seat', { c: code, p: me.p, t: now, j: joinedAt }); }
   if (net.dead()) { toast('Verbindung verloren'); return leave(); }
   const off = !Net.inClaude && !net.ok(); if (off && now - lostToast > 5000) { lostToast = now; toast('Warte auf den Gastgeber …', 4000); }
   const ps = people(); let bg = mode === 'net' ? g : null, bl = mode === 'net' ? log : [];
@@ -114,7 +114,8 @@ function netTick() {
   hearMoods(ps);
   if (idle() && iAmHost()) {
     const i = active(), s = g.seats[i], late = (now - turnAt) / 1000;
-    if (s.bot) bot(); else if (s.p !== me.p) {
+    if (s.bot) bot(); else if (s.p === me.p) { if (sentTurn === done && myAct) commit(myAct); } // geschossen, bevor ich wieder Gastgeber war
+    else {
       const q = ps.find(q => q.p === s.p), a = q && q.d.act; if (q) gone.delete(s.p); else if (!gone.has(s.p)) gone.set(s.p, now);
       if (Array.isArray(a) && a[0] === g.id && a[1] === done && cleanLog(String(a[2])).length === 1) commit(String(a[2]));
       else if (late > TURN + 12 || (!q && now - gone.get(s.p) > 12000)) commit('-');
@@ -127,7 +128,7 @@ function bot() {
   if (!botPlan) { const s = E.think(S, g.skill ?? 1); botPlan = { s, v: s.split(',').map(Number), at: performance.now() + 1500 }; }
   if (performance.now() > botPlan.at) { const s = botPlan.s; botPlan = null; commit(s); }
 }
-let leftGame = null, lostToast = 0;
+let leftGame = null, lostToast = 0, seatAt = 0; addEventListener('pagehide', () => { if (net) { seatAt = Date.now(); LS('seat', { c: code, p: me.p, t: 0, j: joinedAt }); } });
 setInterval(() => { if (mode === 'local' || mode === 'demo') { if (!document.hidden || mode === 'local') bot(); } else if (document.hidden && S) { if (S.phase === 'run') E.finish(S); newTurn(); pump(); } netTick(); if (!$('home').hidden) openUI(); }, 200);
 document.addEventListener('visibilitychange', () => { lastT = 0; });
 
@@ -136,11 +137,12 @@ async function enter(c, create) {
   if (Net.state() === 'none') return msg(NOPE); if (Net.state() === 'wait') return msg('Die Verbindung wird noch aufgebaut. Probier es gleich noch einmal.');
   if (!/^[A-Z]{4}$/.test(c)) return msg('Der Code hat vier Buchstaben.');
   busy(true); msg(create ? 'Raum wird geöffnet …' : 'Raum wird gesucht. Der Gastgeber muss das Spiel gerade offen haben …');
-  try { net = await Net.join(c, create); } catch (e) { busy(false); return msg(e.message === 'nobody' ? 'Unter diesem Code ist gerade kein Raum offen.' : 'Verbindung klappt nicht. Prüf dein Internet und versuch es noch einmal.'); }
-  busy(false); msg(''); code = c; creator = create; joinedAt = create ? 1 : Date.now(); leftGame = null; lastPub = ''; grace = Date.now() + 1500; SS('room', { c, create });
+  let jt = 0; const seat = LS('seat'); if (seat && seat.c === c && /^[a-z0-9]{4,12}$/.test(seat.p) && (seat.p === me.p || Date.now() - seat.t > 8000)) { me.p = seat.p; SS('pid', me.p); jt = Number(seat.j) || 0; if (jt === 1) create = true; } // alter Platz, falls die Seite zwischendurch zu war
+  try { net = await Net.join(c, create, me.p); } catch (e) { busy(false); return msg(e.message === 'nobody' ? 'Unter diesem Code ist gerade kein Raum offen.' : 'Verbindung klappt nicht. Prüf dein Internet und versuch es noch einmal.'); }
+  busy(false); msg(''); code = c; creator = create; joinedAt = create ? 1 : jt || Date.now(); leftGame = null; lastPub = ''; grace = Date.now() + 1500; SS('room', { c, create });
   net.presence({ p: me.p, nm: me.nm, sp: me.sp, jt: joinedAt, ...stats() }); mode = 'demo'; show('lobby'); lobbyKey = ''; lobbyUI(people());
 }
-function leave() { if (net) { net.leave(); net = null; } Net.announce(null); code = null; SS('room', null); home(); }
+function leave() { if (net) { net.leave(); net = null; } Net.announce(null); code = null; SS('room', null); LS('seat', null); home(); }
 function startNet() {
   const ps = people().slice(0, 6), seats = ps.map(q => ({ p: q.p, nm: q.nm, sp: q.sp, bot: false, lv: q.lv, u: q.u, h: q.h })); fill(seats, cfg.bots); if (seats.length < 2) return;
   let n = g && mode === 'net' ? g.n : 0; for (const q of people()) if (q.d.g) n = Math.max(n, int(q.d.g.n, 0, 1e6));
@@ -178,7 +180,7 @@ function lobbyUI(ps) {
   $('rc').textContent = code; $('rhint').textContent = Net.inClaude ? 'Die anderen öffnen dieselbe Seite, tippen den Code ein und sind drin.' : 'Schick den Link an deine Freunde und komm dann hierher zurück. Der Raum läuft über dein Handy.';
   $('ppl').replaceChildren(...ps.map((p, i) => { const li = document.createElement('li'), s = document.createElement('span'); s.textContent = p.nm + (p.me ? ' (du)' : ''); const lv = document.createElement('small'); lv.textContent = 'Level ' + p.lv; s.append(lv); li.append(tankIcon(p.sp, Math.min(i, 5), { hat: p.h, u: p.u }), s); return li; }));
   $('lobby').querySelector('.opts').hidden = !mineL; $('bStart').hidden = !mineL; const tot = Math.min(6, n) + cfg.bots; $('bStart').disabled = tot < 2;
-  $('lmsg').textContent = mineL ? (tot < 2 ? (creator ? 'Warte auf Mitspieler oder nimm Computergegner dazu.' : 'Noch niemand hier. Stimmt der Code?') : cfg.tm && tot < 3 ? 'Für Teams braucht ihr mindestens drei Panzer.' : '') : b.nm + ' startet das Spiel.';
+  $('lmsg').textContent = mineL ? (tot < 2 ? (creator ? 'Warte auf Mitspieler oder nimm Computergegner dazu.' : 'Warte auf den Gastgeber. Er muss das Spiel gerade offen haben.') : cfg.tm && tot < 3 ? 'Für Teams braucht ihr mindestens drei Panzer.' : '') : b.nm + ' startet das Spiel.';
   Net.announce(mineL ? { c: code, n, nm: me.nm } : null);
 }
 const closeOver = () => { $('pause').hidden = true; weapClose(); }, weapClose = () => { $('weap').hidden = true; };
