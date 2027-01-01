@@ -11,7 +11,7 @@ const Net = (() => {
   } else state = 'ok';
 
   async function claudeRoom(code) {
-    const r = await room.join('kk4-' + code.toLowerCase()); let alive = true;
+    const r = await room.join('kk5-' + code.toLowerCase()); let alive = true;
     const bad = () => { alive = false; };
     r.onPeers(() => {}, bad);
     return { presence: p => { r.presence(p).catch(() => {}); }, ok: () => alive && r.connected(), dead: () => !alive,
@@ -60,7 +60,7 @@ const Net = (() => {
   }));
   async function peerRoom(code, create) {
     await loadPeer();
-    const id = 'kettenkrach-v4-' + code.toLowerCase(), mine = {}, seen = new Map(); let peer, conn = null, conns = new Map(), closed = false, dirty = false, up = false, was = false, hid = 0;
+    const id = 'kettenkrach-v5-' + code.toLowerCase(), mine = {}, seen = new Map(); let peer, conn = null, conns = new Map(), closed = false, dirty = false, up = false, was = false, hid = 0;
     const note = (k, d) => { if (!d || typeof d !== 'object') return; const j = JSON.stringify(d); if (j.length > 6000) return; const o = seen.get(k); if (!o || o.j !== j) seen.set(k, { j, d, at: Date.now() }); };
     const send = (c, m) => { try { if (c && c.open) c.send(m); } catch (e) {} };
     const timer = setInterval(() => {

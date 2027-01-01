@@ -10,6 +10,15 @@ const TASKS = [
   { i: 2, n: 1, t: () => 'Gewinne eine Runde', s: 40 }, { i: 3, n: 3, t: n => `Spiele ${n} Runden zu Ende`, s: 45 },
   { i: 4, n: 5, t: n => `Benutze ${n} verschiedene Waffen in einer Runde`, s: 40 }, { i: 5, n: 2, t: n => `Hol dir ${n} Kisten`, s: 45 }, { i: 6, n: 700, t: n => `Triff aus ${n} Metern Entfernung`, s: 50 }
 ];
+// Admin-Modus: Hier steht nur die Prüfsumme des Codes, nie der Code selbst. Er ändert den echten Spielstand nicht.
+const Admin = (() => {
+  const SUM = 'dae1665734d713265280e0310b9cd57d75d4147aa8f5f08e338b1b840e169b42'; let ok = false, a = null, listen = () => {}; try { a = JSON.parse(localStorage.getItem('kk.adm')); } catch (e) {}
+  const test = async c => { try { const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('kettenkrach-admin:' + c)); return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('') === SUM; } catch (e) { return false; } };
+  const keep = () => { try { localStorage.setItem('kk.adm', JSON.stringify(a)); } catch (e) {} };
+  if (a && typeof a.c === 'string') test(a.c).then(r => { ok = r; listen(); });
+  return { known: () => ok, on: () => ok && !!a.on, onChange: f => { listen = f; }, set: v => { if (ok) { a.on = v; keep(); listen(); } },
+    enter: async c => { c = c.toUpperCase().replace(/[^A-Z2-9]/g, ''); if (c.length !== 16 || !await test(c)) return false; ok = true; a = { c, on: true }; keep(); listen(); return true; } };
+})();
 const Save = (() => {
   const ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', COST = [40, 70, 110, 160, 220], MAX = 30, base = window.KK_CLOUD || CLOUD;
   const newCode = () => { const b = new Uint8Array(16); crypto.getRandomValues(b); return [...b].map(x => ABC[x % 32]).join(''); };

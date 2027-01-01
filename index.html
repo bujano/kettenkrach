@@ -107,6 +107,7 @@ claude-share{--claude-height:44px}
 @media(prefers-reduced-motion:reduce){#toast{transition:none}}
 
 @media(max-width:379px) and (orientation:portrait){#home .row .big.calm{font-size:16px;padding:6px 4px}.ctl button{width:42px}}
+#adm{display:flex;gap:12px;align-items:center;background:#ffe9a6;box-shadow:inset 0 0 0 3px #e0a010;border-radius:16px;padding:10px 12px}#adm[hidden]{display:none}#adm p{flex:1;margin:0;line-height:1.25}#adm small{display:block;font-size:13.5px}#adm button{min-width:64px;height:46px;background:var(--paper)}#adm button[aria-pressed=true]{background:#2fae7d;color:#fff}
 
 </style>
 </head>
@@ -163,12 +164,13 @@ claude-share{--claude-height:44px}
     <div class="card" id="shop" hidden>
       <header><h2>Werkstatt</h2><button class="x" data-home aria-label="Zurück">×</button></header>
       <div class="lvl"><div id="big"></div><div><b id="hL"></b><u><s id="hB"></s></u><small id="hN"></small><small id="hS" class="coin"></small></div></div>
+      <div id="adm" hidden><p><b>Admin-Modus</b><small>Alle Waffen unbegrenzt, alle Upgrades und jeder Kopfschmuck. In fairen Runden ist er aus.</small></p><button id="bAdm" aria-label="Admin-Modus umschalten"></button></div>
       <p class="msg" id="hX"></p>
       <h3>Heute zu tun</h3><ul id="tasks"></ul>
       <h3>Upgrades</h3><ul id="ups"></ul>
       <h3>Kopfschmuck</h3><div id="hats"></div>
       <h3>Spielstand</h3><p class="msg" id="cT"></p>
-      <div id="cloud"><output id="cC"></output><button id="cCopy">Code kopieren</button><label for="cIn">Anderen Spielstand laden</label><div class="row"><input id="cIn" placeholder="Code eingeben" autocomplete="off" autocapitalize="characters" spellcheck="false"><button id="cLoad">Laden</button></div><p class="msg" id="cM" role="status"></p></div>
+      <div id="cloud"><output id="cC"></output><button id="cCopy">Code kopieren</button><label for="cIn">Anderen Spielstand oder Admin-Code laden</label><div class="row"><input id="cIn" placeholder="Code eingeben" autocomplete="off" autocapitalize="characters" spellcheck="false"><button id="cLoad">Laden</button></div><p class="msg" id="cM" role="status"></p></div>
     </div>
     <div class="card" id="arms" hidden>
       <header><h2>Waffenkammer</h2><button class="x" data-home aria-label="Zurück">×</button></header>
@@ -289,7 +291,7 @@ const E = (() => {
         const d = Math.abs(c - x), w = d < 28 ? 1 : (60 - d) / 32; S.top[c] = S.top[c] * (1 - w) + h * w;
       }
       const q = g.seats[i], u = q.u || [0, 0, 0, 0, 0], lv = q.lv || 1, mx = 100 + 4 * u[0];
-      S.tanks.push({ i, team: g.tm ? i % 2 : i, x, y: h, vy: 0, hp: mx, mx, sh: 0, ice: 0, fuel: 100 + 14 * u[1], u, ang: x < W / 2 ? 55 : 125, pow: 60, alive: true, dmg: 0, kills: 0, st: { c: 0, w: [], far: 0 }, out: 0, am: WEAPONS.map((w, j) => g.tr ? -1 : (w.lv || 1) > lv ? 0 : w.n < 0 ? -1 : w.n + (EXTRA.indexOf(j) >= 0 && EXTRA.indexOf(j) < u[3] ? w.n : 0)) });
+      S.tanks.push({ i, team: g.tm ? i % 2 : i, x, y: h, vy: 0, hp: mx, mx, sh: 0, ice: 0, fuel: 100 + 14 * u[1], u, ang: x < W / 2 ? 55 : 125, pow: 60, alive: true, dmg: 0, kills: 0, st: { c: 0, w: [], far: 0 }, out: 0, am: WEAPONS.map((w, j) => g.tr || q.ad ? -1 : (w.lv || 1) > lv ? 0 : w.n < 0 ? -1 : w.n + (EXTRA.indexOf(j) >= 0 && EXTRA.indexOf(j) < u[3] ? w.n : 0)) });
     }
     for (let i = 0; i < 1 + n; i++) { const x = Math.round(50 + rnd(S) * (W - 100)); if (S.tanks.every(T => Math.abs(T.x - x) > 105) && S.kegs.every(k => Math.abs(k.x - x) > 60)) S.kegs.push({ x, y: S.top[x], vy: 0, on: 0 }); }
     S.base = Float64Array.from(S.top); newWind(S); return S;
@@ -570,6 +572,15 @@ const TASKS = [
   { i: 2, n: 1, t: () => 'Gewinne eine Runde', s: 40 }, { i: 3, n: 3, t: n => `Spiele ${n} Runden zu Ende`, s: 45 },
   { i: 4, n: 5, t: n => `Benutze ${n} verschiedene Waffen in einer Runde`, s: 40 }, { i: 5, n: 2, t: n => `Hol dir ${n} Kisten`, s: 45 }, { i: 6, n: 700, t: n => `Triff aus ${n} Metern Entfernung`, s: 50 }
 ];
+// Admin-Modus: Hier steht nur die Prüfsumme des Codes, nie der Code selbst. Er ändert den echten Spielstand nicht.
+const Admin = (() => {
+  const SUM = 'dae1665734d713265280e0310b9cd57d75d4147aa8f5f08e338b1b840e169b42'; let ok = false, a = null, listen = () => {}; try { a = JSON.parse(localStorage.getItem('kk.adm')); } catch (e) {}
+  const test = async c => { try { const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('kettenkrach-admin:' + c)); return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('') === SUM; } catch (e) { return false; } };
+  const keep = () => { try { localStorage.setItem('kk.adm', JSON.stringify(a)); } catch (e) {} };
+  if (a && typeof a.c === 'string') test(a.c).then(r => { ok = r; listen(); });
+  return { known: () => ok, on: () => ok && !!a.on, onChange: f => { listen = f; }, set: v => { if (ok) { a.on = v; keep(); listen(); } },
+    enter: async c => { c = c.toUpperCase().replace(/[^A-Z2-9]/g, ''); if (c.length !== 16 || !await test(c)) return false; ok = true; a = { c, on: true }; keep(); listen(); return true; } };
+})();
 const Save = (() => {
   const ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', COST = [40, 70, 110, 160, 220], MAX = 30, base = window.KK_CLOUD || CLOUD;
   const newCode = () => { const b = new Uint8Array(16); crypto.getRandomValues(b); return [...b].map(x => ABC[x % 32]).join(''); };
@@ -628,7 +639,7 @@ const Net = (() => {
   } else state = 'ok';
 
   async function claudeRoom(code) {
-    const r = await room.join('kk4-' + code.toLowerCase()); let alive = true;
+    const r = await room.join('kk5-' + code.toLowerCase()); let alive = true;
     const bad = () => { alive = false; };
     r.onPeers(() => {}, bad);
     return { presence: p => { r.presence(p).catch(() => {}); }, ok: () => alive && r.connected(), dead: () => !alive,
@@ -677,7 +688,7 @@ const Net = (() => {
   }));
   async function peerRoom(code, create) {
     await loadPeer();
-    const id = 'kettenkrach-v4-' + code.toLowerCase(), mine = {}, seen = new Map(); let peer, conn = null, conns = new Map(), closed = false, dirty = false, up = false, was = false, hid = 0;
+    const id = 'kettenkrach-v5-' + code.toLowerCase(), mine = {}, seen = new Map(); let peer, conn = null, conns = new Map(), closed = false, dirty = false, up = false, was = false, hid = 0;
     const note = (k, d) => { if (!d || typeof d !== 'object') return; const j = JSON.stringify(d); if (j.length > 6000) return; const o = seen.get(k); if (!o || o.j !== j) seen.set(k, { j, d, at: Date.now() }); };
     const send = (c, m) => { try { if (c && c.open) c.send(m); } catch (e) {} };
     const timer = setInterval(() => {
@@ -990,8 +1001,8 @@ const store = (s, k, v) => { try { if (v === undefined) return JSON.parse(s.getI
 const LS = (k, v) => { try { return store(localStorage, k, v); } catch (e) { return null; } }, SS = (k, v) => { try { return store(sessionStorage, k, v); } catch (e) { return null; } };
 const calmMotion = matchMedia('(prefers-reduced-motion:reduce)').matches, TURN = 45;
 const rid = () => Math.random().toString(36).slice(2, 10);
-const VER = 4, sv = Save.get(), me = { p: SS('pid') || rid(), nm: LS('name') || sv.nm || '', sp: LS('kind') ?? (sv.nm ? sv.sp : Math.floor(Math.random() * 6)) };
-const stats = () => ({ lv: Save.level().l, u: Save.get().u.slice(), h: Save.get().hat }); SS('pid', me.p);
+const VER = 5, sv = Save.get(), me = { p: SS('pid') || rid(), nm: LS('name') || sv.nm || '', sp: LS('kind') ?? (sv.nm ? sv.sp : Math.floor(Math.random() * 6)) };
+const stats = () => Admin.on() ? { lv: 30, u: [5, 5, 5, 5, 5], h: Save.get().hat, ad: 1 } : { lv: Save.level().l, u: Save.get().u.slice(), h: HATS[Save.get().hat].lv <= Save.level().l ? Save.get().hat : 0, ad: 0 }; SS('pid', me.p);
 const BOTS = ['Knirps', 'Rumpel', 'Zwack', 'Mopsi', 'Bolle', 'Fussel'];
 
 // g = Spielbeschreibung, log = alle Züge. Daraus ergibt sich der komplette Spielstand.
@@ -1070,7 +1081,7 @@ let toastT = 0; function toast(t, ms = 1500) { $('toast').textContent = t; $('to
 
 // ---------- Online: jeder veröffentlicht seinen Stand, der erste Anwesende bestätigt Züge ----------
 const str = (v, n) => String(v ?? '').replace(/[\u0000-\u001f\u200b-\u200f\u202a-\u202e]/g, '').trim().slice(0, n), int = (v, a, b) => E.clamp(Math.floor(Number(v)) || 0, a, b);
-const cleanStats = s => ({ lv: int(s && s.lv, 1, 30), u: [0, 1, 2, 3, 4].map(i => int(s && Array.isArray(s.u) && s.u[i], 0, 5)), h: int(s && s.h, 0, 5) });
+const cleanStats = s => ({ lv: int(s && s.lv, 1, 30), u: [0, 1, 2, 3, 4].map(i => int(s && Array.isArray(s.u) && s.u[i], 0, 5)), h: int(s && s.h, 0, 5), ad: s && s.ad ? 1 : 0 });
 function cleanGame(q) {
   if (!q || q.v !== VER || !Array.isArray(q.seats) || q.seats.length < 2 || q.seats.length > 6 || typeof q.id !== 'string') return null;
   return { v: VER, id: q.id.slice(0, 12), n: int(q.n, 0, 1e6), seed: int(q.seed, 0, 2147483647), map: int(q.map, 0, E.MAPS.length - 1), tm: !!q.tm, skill: int(q.skill, 0, 2), seats: q.seats.map(s => ({ p: str(s && s.p, 12), nm: str(s && s.nm, 14) || 'Panzer', sp: int(s && s.sp, 0, 5), bot: !!(s && s.bot), ...cleanStats(s) })) };
@@ -1129,12 +1140,12 @@ async function enter(c, create) {
 }
 function leave() { if (net) { net.leave(); net = null; } Net.announce(null); code = null; SS('room', null); LS('seat', null); home(); }
 function startNet() {
-  const ps = people().slice(0, 6), seats = ps.map(q => ({ p: q.p, nm: q.nm, sp: q.sp, bot: false, lv: q.lv, u: q.u, h: q.h })); fill(seats, cfg.bots); if (seats.length < 2) return;
+  const ps = people().slice(0, 6), seats = ps.map(q => ({ p: q.p, nm: q.nm, sp: q.sp, bot: false, lv: q.lv, u: q.u, h: q.h, ad: q.ad })); fill(seats, cfg.bots); if (seats.length < 2) return;
   let n = g && mode === 'net' ? g.n : 0; for (const q of people()) if (q.d.g) n = Math.max(n, int(q.d.g.n, 0, 1e6));
   begin(makeGame(seats, n + 1), [], 'net'); publish(); Net.announce(null);
 }
 function fill(seats, n) { for (let i = 0; i < n && seats.length < 6; i++) seats.push({ p: 'bot' + i, nm: BOTS[i], sp: (i * 2 + 1 + me.sp) % 6, bot: true, lv: stats().lv, u: cfg.skill === 2 ? stats().u : [0, 0, 0, 0, 0], h: (i * 2 + 1) % 6 }); }
-const makeGame = (seats, n) => ({ v: VER, id: rid(), n, seed: Math.floor(Math.random() * 2147483647), map: cfg.map < 0 ? Math.floor(Math.random() * E.MAPS.length) : cfg.map, tm: cfg.tm && seats.length > 2, skill: cfg.skill, seats: cfg.fair ? seats.map(s => ({ ...s, lv: 30, u: [0, 0, 0, 0, 0] })) : seats });
+const makeGame = (seats, n) => ({ v: VER, id: rid(), n, seed: Math.floor(Math.random() * 2147483647), map: cfg.map < 0 ? Math.floor(Math.random() * E.MAPS.length) : cfg.map, tm: cfg.tm && seats.length > 2, skill: cfg.skill, seats: cfg.fair ? seats.map(s => ({ ...s, lv: 30, u: [0, 0, 0, 0, 0], ad: 0 })) : seats });
 function startRange(w) { const l = stats(), z = { bot: true, lv: 1, u: [0, 0, 0, 0, 0], h: 0 }; delete mem[0]; if (w > 0) mem[0] = w; begin({ ...makeGame([{ p: 'l0', nm: me.nm || 'Du', sp: me.sp, bot: false, ...l }, ...[1, 2, 3].map(i => ({ p: 'z' + i, nm: 'Ziel ' + i, sp: (me.sp + i) % 6, ...z }))], 1), tr: 1, tm: false }, [], 'local'); toast('Übungsplatz', 2200); }
 function startLocal() { const seats = []; for (let i = 0; i < humans; i++) seats.push({ p: 'l' + i, nm: i ? 'Spieler ' + (i + 1) : me.nm || 'Spieler 1', sp: (me.sp + i) % 6, bot: false, ...stats(), h: i ? (stats().h + i) % 6 : stats().h }); fill(seats, cfg.bots); if (seats.length < 2) fill(seats, 1); for (const k in mem) delete mem[k]; begin(makeGame(seats, 1), [], 'local'); }
 function demo() { mode = 'demo'; const seats = []; for (let i = 0; i < 4; i++) seats.push({ p: 'd' + i, nm: '', sp: (i * 2 + (i > 2 ? 1 : 0)) % 6, bot: true, lv: 30, u: [4, 3, 3, 0, 0], h: (i * 2 + 1) % 6 }); begin({ v: VER, id: 'demo', n: 0, seed: Math.floor(Math.random() * 1e9), map: Math.floor(Math.random() * E.MAPS.length), tm: false, skill: 1, seats }, [], 'demo'); }
@@ -1147,7 +1158,7 @@ function home() { $('hud').hidden = $('panel').hidden = $('end').hidden = $('pau
 function backUI() { const r = SS('room'), b = $('back'); b.replaceChildren(); if (r && /^[A-Z]{4}$/.test(r.c)) { const x = document.createElement('button'); x.textContent = 'Zurück in Raum ' + r.c; x.onclick = () => enter(r.c, r.create); b.append(x); } }
 let openKey = ''; function openUI() { const l = Net.openGames().slice(0, 3), k = JSON.stringify(l) + Net.state(); if (k === openKey) return; openKey = k; if (Net.state() === 'none') msg(NOPE); $('open').replaceChildren(...l.map(o => { const b = document.createElement('button'); b.textContent = `Raum ${o.c} von ${o.nm || 'jemandem'} (${o.n})`; b.onclick = () => enter(o.c, false); return b; })); }
 function tankIcon(kind, col, o = {}, w = 66) { const c = document.createElement('canvas'); c.width = w * 2; c.height = 104; const k = c.getContext('2d'); k.scale(1.9, 1.9); k.translate(31, 50); drawTank(k, kind, COL[col], 25, { t: 1, ...o }); return c; }
-function kindsUI() { $('kinds').replaceChildren(...KINDS.map((n, i) => { const b = document.createElement('button'); b.setAttribute('role', 'radio'); b.setAttribute('aria-label', n); b.setAttribute('aria-checked', i === me.sp); b.append(tankIcon(i, i, { hat: Save.get().hat })); b.onclick = () => { me.sp = i; LS('kind', i); Save.set({ sp: i }); kindsUI(); }; return b; })); }
+function kindsUI() { $('kinds').replaceChildren(...KINDS.map((n, i) => { const b = document.createElement('button'); b.setAttribute('role', 'radio'); b.setAttribute('aria-label', n); b.setAttribute('aria-checked', i === me.sp); b.append(tankIcon(i, i, { hat: stats().h })); b.onclick = () => { me.sp = i; LS('kind', i); Save.set({ sp: i }); kindsUI(); }; return b; })); }
 function nums(el, vals, cur, set) { el.replaceChildren(...vals.map(([v, t]) => { const b = document.createElement('button'); b.textContent = t; b.setAttribute('aria-pressed', v === cur); b.onclick = () => { set(v); optsUI(); }; return b; })); }
 function optsUI() {
   nums($('oH'), [1, 2, 3, 4].map(n => [n, n]), humans, v => { humans = v; });
@@ -1161,9 +1172,9 @@ function optsUI() {
 }
 let lobbyKey = '';
 function lobbyUI(ps) {
-  if ($('lobby').hidden) return; const b = ps[0], mineL = b.me, n = ps.length, k = JSON.stringify([ps.map(p => [p.nm, p.sp, p.p, p.lv, p.h]), mineL, cfg, code]); if (k === lobbyKey) return; lobbyKey = k;
+  if ($('lobby').hidden) return; const b = ps[0], mineL = b.me, n = ps.length, k = JSON.stringify([ps.map(p => [p.nm, p.sp, p.p, p.lv, p.h, p.ad]), mineL, cfg, code]); if (k === lobbyKey) return; lobbyKey = k;
   $('rc').textContent = code; $('rhint').textContent = Net.inClaude ? 'Die anderen öffnen dieselbe Seite, tippen den Code ein und sind drin.' : 'Schick den Link an deine Freunde und komm dann hierher zurück. Der Raum läuft über dein Handy.';
-  $('ppl').replaceChildren(...ps.map((p, i) => { const li = document.createElement('li'), s = document.createElement('span'); s.textContent = p.nm + (p.me ? ' (du)' : ''); const lv = document.createElement('small'); lv.textContent = 'Level ' + p.lv; s.append(lv); li.append(tankIcon(p.sp, Math.min(i, 5), { hat: p.h, u: p.u }), s); return li; }));
+  $('ppl').replaceChildren(...ps.map((p, i) => { const li = document.createElement('li'), s = document.createElement('span'); s.textContent = p.nm + (p.me ? ' (du)' : ''); const lv = document.createElement('small'); lv.textContent = p.ad ? 'Admin' : 'Level ' + p.lv; s.append(lv); li.append(tankIcon(p.sp, Math.min(i, 5), { hat: p.h, u: p.u }), s); return li; }));
   $('lobby').querySelector('.opts').hidden = !mineL; $('bStart').hidden = !mineL; const tot = Math.min(6, n) + cfg.bots; $('bStart').disabled = tot < 2;
   $('lmsg').textContent = mineL ? (tot < 2 ? (creator ? 'Warte auf Mitspieler oder nimm Computergegner dazu.' : 'Warte auf den Gastgeber. Er muss das Spiel gerade offen haben.') : cfg.tm && tot < 3 ? 'Für Teams braucht ihr mindestens drei Panzer.' : '') : b.nm + ' startet das Spiel.';
   Net.announce(mineL ? { c: code, n, nm: me.nm } : null);
@@ -1203,29 +1214,30 @@ function rewardUI() {
 }
 function lvUI() { const l = Save.level(); $('sL').textContent = l.l; $('sB').style.width = l.have / l.need * 100 + '%'; $('sS').textContent = Save.coins(); if (!$('shop').hidden) shopUI(); }
 function shopUI() {
+  $('adm').hidden = !Admin.known(); $('bAdm').textContent = Admin.on() ? 'An' : 'Aus'; $('bAdm').setAttribute('aria-pressed', Admin.on());
   const l = Save.level(), d = Save.get(), c = Save.coins(); $('hL').textContent = 'Level ' + l.l; $('hB').style.width = l.have / l.need * 100 + '%'; $('hN').textContent = l.l >= 30 ? 'Höchstes Level' : `${l.have} von ${l.need} Punkten`; $('hS').textContent = c + ' Schrauben';
   const nx = E.WEAPONS.filter(w => w.lv > l.l).sort((a, b) => a.lv - b.lv)[0]; $('hX').textContent = nx ? `Nächste Waffe: ${nx.name} auf Level ${nx.lv}` : 'Alle Waffen freigeschaltet';
   $('tasks').replaceChildren(...Save.tasks().map(q => { const li = document.createElement('li'), p = document.createElement('p'), b = document.createElement('b'), u = document.createElement('u'), s = document.createElement('s'), o = document.createElement('span'); b.textContent = q.text; s.style.width = (q.done ? 100 : q.have / q.n * 100) + '%'; u.append(s); p.append(b, u); o.textContent = q.done ? 'Geschafft' : '+' + q.s; li.className = q.done ? 'done' : ''; li.append(p, o); return li; }));
-  $('big').replaceChildren(tankIcon(me.sp, me.sp, { hat: d.hat, u: d.u }));
+  $('big').replaceChildren(tankIcon(me.sp, me.sp, { hat: stats().h, u: stats().u }));
   $('ups').replaceChildren(...E.UPS.map((u, i) => { const li = document.createElement('li'), n = d.u[i], b = document.createElement('button'), p = document.createElement('p'); p.innerHTML = `<b>${u.name}</b><small>${u.txt}</small><i>${[0, 1, 2, 3, 4].map(k => `<s${k < n ? ' class="on"' : ''}></s>`).join('')}</i>`; b.textContent = n >= 5 ? 'Voll' : Save.COST[n]; b.setAttribute('aria-label', n >= 5 ? u.name + ' voll ausgebaut' : `${u.name} verbessern für ${Save.COST[n]} Schrauben`); b.disabled = n >= 5 || c < Save.COST[n]; b.onclick = () => { if (Save.buy(i)) { tone(500, 900, .15, 'triangle', .2); lvUI(); } }; li.append(p, b); return li; }));
-  $('hats').replaceChildren(...HATS.map((h, i) => { const b = document.createElement('button'), t = document.createElement('small'); t.textContent = l.l < h.lv ? 'Level ' + h.lv : h.name; b.disabled = l.l < h.lv; b.setAttribute('aria-pressed', d.hat === i); b.append(tankIcon(me.sp, me.sp, { hat: i }), t); b.onclick = () => { Save.set({ hat: i }); kindsUI(); lvUI(); }; return b; }));
+  $('hats').replaceChildren(...HATS.map((h, i) => { const b = document.createElement('button'), t = document.createElement('small'); const no = l.l < h.lv && !Admin.on(); t.textContent = no ? 'Level ' + h.lv : h.name; b.disabled = no; b.setAttribute('aria-pressed', d.hat === i); b.append(tankIcon(me.sp, me.sp, { hat: i }), t); b.onclick = () => { Save.set({ hat: i }); kindsUI(); lvUI(); }; return b; }));
   $('cloud').hidden = !Save.online; $('cT').textContent = !Save.online ? 'Dein Spielstand ist auf diesem Gerät gespeichert.' : { ok: 'Online gespeichert. Mit diesem Code spielst du auf jedem Gerät weiter. Heb ihn gut auf und zeig ihn niemandem:', off: 'Gerade keine Verbindung. Dein Stand liegt auf dem Handy und wird später hochgeladen.', deny: 'Die Datenbank lehnt das Speichern ab. Dein Stand liegt sicher auf dem Handy. Bitte prüfe die Regeln in Firebase.', wait: 'Verbinde mit dem Online-Speicher …' }[Save.state()]; $('cC').textContent = Save.code();
 }
 // Waffenkammer: alle Waffen mit Stärke, Herkunft und Kistenchance
 const MANY = { tri: 3, hop: 4, split: 5, rain: 8, nail: 10, hive: 6, air: 7, wave: 12 };
 function armsUI() {
-  const lv = Save.level().l, W = E.WEAPONS.map((w, i) => ({ ...w, i, own: !w.rare && (w.lv || 1) <= lv })), sets = [['Deine Waffen', W.filter(w => w.own)], ['Kommt mit höherem Level', W.filter(w => !w.own && !w.rare).sort((a, b) => a.lv - b.lv)], ['Spezialwaffen aus Lootdrops', W.filter(w => w.rare)]];
-  $('aT').textContent = `${W.filter(w => w.own).length} von ${W.length} Waffen hast du von Anfang an dabei. Tippe auf eine, um sie auszuprobieren.`;
+  const lv = Save.level().l, W = E.WEAPONS.map((w, i) => ({ ...w, i, own: Admin.on() || !w.rare && (w.lv || 1) <= lv })), sets = [['Deine Waffen', W.filter(w => w.own)], ['Kommt mit höherem Level', W.filter(w => !w.own && !w.rare).sort((a, b) => a.lv - b.lv)], ['Spezialwaffen aus Lootdrops', W.filter(w => w.rare)]];
+  $('aT').textContent = Admin.on() ? 'Admin-Modus: Du hast in jeder Runde alle Waffen unbegrenzt. Tippe auf eine, um sie auszuprobieren.' : `${W.filter(w => w.own).length} von ${W.length} Waffen hast du von Anfang an dabei. Tippe auf eine, um sie auszuprobieren.`;
   $('aL').replaceChildren(...[sets[2], sets[0], sets[1]].filter(s => s[1].length).flatMap(([t, l]) => { const h = document.createElement('h3'), d = document.createElement('div'); h.textContent = t; d.className = 'arms';
     d.append(...l.map(w => { const b = document.createElement('button'), n = MANY[w.k] || 1, p = Math.min(100, w.d * (1 + (n - 1) * .3) * 1.05), ch = Math.max(1, Math.round(E.chance(w.i) * 100)), bar = (t, v, x) => `<span class="bar"><em>${t}</em><u><s style="width:${v}%"></s></u><em>${x}</em></span>`;
-      b.className = w.rare ? 'r' + w.rare : w.own ? '' : 'lock'; b.innerHTML = `<i>${ICON[w.i]}</i><b>${w.name}</b><small>${w.txt}</small>${w.d ? bar('Schaden', p, (n > 1 ? n + ' × ' : '') + w.d) + bar('Radius', Math.min(100, w.r / 1.8), w.r) : ''}<small class="tag">${w.rare ? 'Nur aus Kisten' : w.n < 0 ? 'Geht nie aus' : w.own ? w.n + '× im Startvorrat' : 'Ab Level ' + w.lv}${w.n < 0 ? '' : `, in ${ch} von 100 Kisten`}</small>`;
+      b.className = w.rare ? 'r' + w.rare : w.own ? '' : 'lock'; b.innerHTML = `<i>${ICON[w.i]}</i><b>${w.name}</b><small>${w.txt}</small>${w.d ? bar('Schaden', p, (n > 1 ? n + ' × ' : '') + w.d) + bar('Radius', Math.min(100, w.r / 1.8), w.r) : ''}<small class="tag">${Admin.on() ? 'Unbegrenzt' : w.rare ? 'Nur aus Kisten' : w.n < 0 ? 'Geht nie aus' : w.own ? w.n + '× im Startvorrat' : 'Ab Level ' + w.lv}${w.n < 0 ? '' : `, in ${ch} von 100 Kisten`}</small>`;
       b.onclick = () => startRange(w.i); return b; })); return [h, d]; }));
 }
 $('bArms').onclick = () => { show('arms'); armsUI(); $('arms').scrollTop = 0; };
 $('bShop').onclick = () => { show('shop'); shopUI(); };
 $('cCopy').onclick = async () => { try { await navigator.clipboard.writeText(Save.code()); $('cM').textContent = 'Code kopiert.'; } catch (e) { $('cM').textContent = 'Kopieren klappt hier nicht. Schreib den Code ab.'; } };
-$('cLoad').onclick = async () => { $('cM').textContent = 'Lade …'; const e = await Save.load($('cIn').value); $('cM').textContent = e || 'Spielstand geladen.'; if (!e) { const d = Save.get(); $('cIn').value = ''; if (d.nm) { me.nm = d.nm; $('nm').value = d.nm; LS('name', d.nm); } me.sp = d.sp; LS('kind', d.sp); kindsUI(); lvUI(); } };
-Save.onChange(() => lvUI());
+$('cLoad').onclick = async () => { $('cM').textContent = 'Lade …'; if (await Admin.enter($('cIn').value)) { $('cIn').value = ''; $('cM').textContent = 'Admin-Modus ist an. Dein Spielstand bleibt unverändert.'; $('shop').scrollTop = 0; return; } const e = await Save.load($('cIn').value); $('cM').textContent = e || 'Spielstand geladen.'; if (!e) { const d = Save.get(); $('cIn').value = ''; if (d.nm) { me.nm = d.nm; $('nm').value = d.nm; LS('name', d.nm); } me.sp = d.sp; LS('kind', d.sp); kindsUI(); lvUI(); } };
+Save.onChange(() => lvUI()); Admin.onChange(() => { kindsUI(); lvUI(); if (net) net.presence(stats()); }); $('bAdm').onclick = () => Admin.set(!Admin.on());
 
 function endHost() { const h = mode !== 'net' || boss().me; $('bAgain').hidden = !h; $('eM').textContent = h ? '' : boss().nm + ' kann die Revanche starten.'; }
 

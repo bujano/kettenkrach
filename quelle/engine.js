@@ -88,7 +88,7 @@ const E = (() => {
         const d = Math.abs(c - x), w = d < 28 ? 1 : (60 - d) / 32; S.top[c] = S.top[c] * (1 - w) + h * w;
       }
       const q = g.seats[i], u = q.u || [0, 0, 0, 0, 0], lv = q.lv || 1, mx = 100 + 4 * u[0];
-      S.tanks.push({ i, team: g.tm ? i % 2 : i, x, y: h, vy: 0, hp: mx, mx, sh: 0, ice: 0, fuel: 100 + 14 * u[1], u, ang: x < W / 2 ? 55 : 125, pow: 60, alive: true, dmg: 0, kills: 0, st: { c: 0, w: [], far: 0 }, out: 0, am: WEAPONS.map((w, j) => g.tr ? -1 : (w.lv || 1) > lv ? 0 : w.n < 0 ? -1 : w.n + (EXTRA.indexOf(j) >= 0 && EXTRA.indexOf(j) < u[3] ? w.n : 0)) });
+      S.tanks.push({ i, team: g.tm ? i % 2 : i, x, y: h, vy: 0, hp: mx, mx, sh: 0, ice: 0, fuel: 100 + 14 * u[1], u, ang: x < W / 2 ? 55 : 125, pow: 60, alive: true, dmg: 0, kills: 0, st: { c: 0, w: [], far: 0 }, out: 0, am: WEAPONS.map((w, j) => g.tr || q.ad ? -1 : (w.lv || 1) > lv ? 0 : w.n < 0 ? -1 : w.n + (EXTRA.indexOf(j) >= 0 && EXTRA.indexOf(j) < u[3] ? w.n : 0)) });
     }
     for (let i = 0; i < 1 + n; i++) { const x = Math.round(50 + rnd(S) * (W - 100)); if (S.tanks.every(T => Math.abs(T.x - x) > 105) && S.kegs.every(k => Math.abs(k.x - x) > 60)) S.kegs.push({ x, y: S.top[x], vy: 0, on: 0 }); }
     S.base = Float64Array.from(S.top); newWind(S); return S;
