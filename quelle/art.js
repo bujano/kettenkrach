@@ -96,10 +96,60 @@ function drawAir(c, w, h, map, cam, t) { // Schnee, Blüten, Funken
   c.globalAlpha = 1;
 }
 
-function drawCrate(c, t, kind) {
-  rr(c, -13, -24, 26, 24, 4, '#8a4b22'); rr(c, -11, -22, 22, 20, 3, '#d98b45'); c.fillStyle = '#8a4b22'; c.fillRect(-11, -13.5, 22, 3);
+// rare: 0 = Holzkiste, 1 = blaue Stahlkiste, 2 = goldene Kiste mit Strahlenzeichen
+function drawCrate(c, t, kind, rare = 0) {
+  const [O, A, B] = [['#8a4b22', '#d98b45', '#8a4b22'], ['#173f7a', '#4b9bff', '#2a66b8'], ['#8a5200', '#ffc42b', '#d98e0c']][rare];
+  if (rare) c.scale(1.18, 1.18); rr(c, -13, -24, 26, 24, 4, O); rr(c, -11, -22, 22, 20, 3, A); c.fillStyle = B; if (!rare) c.fillRect(-11, -13.5, 22, 3);
+  else { c.fillRect(-11, -22, 3.5, 20); c.fillRect(7.5, -22, 3.5, 20); c.fillStyle = '#ffffff66'; c.fillRect(-11, -22, 22, 2); }
+  if (rare === 2) { disc(c, 0, -12, 8.4, '#2b1c30'); c.save(); c.translate(0, -12); drawTrefoil(c, 7, '#ffd13f'); c.restore(); return; }
   if (kind < 0) { rr(c, -7, -19, 14, 14, 3, '#fff'); c.fillStyle = '#e8384a'; c.fillRect(-1.8, -17, 3.6, 10); c.fillRect(-5, -13.8, 10, 3.6); }
-  else { c.fillStyle = '#ffe27a'; c.beginPath(); for (let i = 0; i < 10; i++) { const r = i % 2 ? 3.4 : 8, a = i * Math.PI / 5 - Math.PI / 2; c.lineTo(Math.cos(a) * r, -12 + Math.sin(a) * r); } c.fill(); }
+  else { c.fillStyle = rare ? '#fff' : '#ffe27a'; c.beginPath(); for (let i = 0; i < 10; i++) { const r = i % 2 ? 3.4 : 8, a = i * Math.PI / 5 - Math.PI / 2; c.lineTo(Math.cos(a) * r, -12 + Math.sin(a) * r); } c.fill(); }
+}
+function drawRays(c, t, rare, calm) { // Schein hinter seltenen Kisten
+  const f = rare > 1 ? '#ffd13f' : '#6fb4ff', q = c.createRadialGradient(0, -14, 4, 0, -14, 62); q.addColorStop(0, f + 'c0'); q.addColorStop(1, f + '00'); disc(c, 0, -14, 62, q);
+  c.save(); c.translate(0, -14); c.rotate(calm ? 0 : t * .5); c.fillStyle = f + '66'; for (let i = 0; i < 8; i++) { c.rotate(TAU / 8); c.beginPath(); c.moveTo(0, 0); c.lineTo(-7, -52); c.lineTo(7, -52); c.fill(); } c.restore();
+}
+function drawTrefoil(c, r, f) { // Strahlenzeichen um den Ursprung
+  c.fillStyle = f; for (let i = 0; i < 3; i++) { const a = -Math.PI / 2 + Math.PI / 3 + i * TAU / 3; c.beginPath(); c.arc(0, 0, r, a - Math.PI / 6, a + Math.PI / 6); c.arc(0, 0, r * .32, a + Math.PI / 6, a - Math.PI / 6, true); c.closePath(); c.fill(); } disc(c, 0, 0, r * .2, f);
+}
+function drawBomb(c, nuke) { // Spitze zeigt nach rechts
+  const O = '#2b1c30', f = nuke ? '#ffc42b' : '#6b7d8c'; c.fillStyle = O; c.beginPath(); c.moveTo(-7, 0); c.lineTo(-15, -7.5); c.lineTo(-11, 0); c.lineTo(-15, 7.5); c.closePath(); c.fill(); c.lineWidth = 3; c.strokeStyle = O; c.lineJoin = 'round'; c.stroke();
+  c.fillStyle = f; c.beginPath(); c.ellipse(0, 0, 10.5, 6, 0, 0, TAU); c.stroke(); c.fill(); if (nuke) { disc(c, 0, 0, 4.6, O); drawTrefoil(c, 4, f); } else { c.fillStyle = '#e8384a'; c.fillRect(2.5, -5.6, 2.6, 11.2); } c.fillStyle = '#fff9'; c.beginPath(); c.ellipse(-2, -3.6, 5, 1.1, 0, 0, TAU); c.fill();
+}
+function drawPlane(c, t) { // fliegt nach rechts
+  const O = '#2b1c30'; c.scale(1.5, 1.5); c.lineJoin = 'round'; c.lineWidth = 4; c.strokeStyle = O;
+  const shape = (f, p) => { c.beginPath(); p(); c.closePath(); c.stroke(); c.fillStyle = f; c.fill(); };
+  shape('#c9462f', () => { c.moveTo(-40, -4); c.lineTo(-52, -22); c.lineTo(-40, -22); c.lineTo(-26, -6); });
+  shape('#f0503f', () => { c.moveTo(-46, -3); c.quadraticCurveTo(-10, -18, 28, -11); c.quadraticCurveTo(42, -6, 40, 2); c.quadraticCurveTo(20, 13, -12, 8); });
+  shape('#8ee6f5', () => { c.moveTo(6, -13); c.quadraticCurveTo(14, -24, 26, -11); });
+  shape('#ffc42b', () => { c.moveTo(-10, 2); c.lineTo(16, 2); c.lineTo(2, 15); c.lineTo(-20, 15); });
+  c.fillStyle = '#fff'; c.fillRect(-32, -7, 5, 11); disc(c, 41, -2, 4, O); c.globalAlpha *= .6; c.fillStyle = '#fff'; c.beginPath(); c.ellipse(45, -2, 2.4, 17 * Math.abs(Math.sin(t * 31)) + 4, 0, 0, TAU); c.fill();
+}
+let shroomCv = null;
+function drawShroom(c, x, y, t, l) { // Atompilz: eigene Ebene, damit er als Ganzes verblasst
+  const W = 620, H = 620, Q = 1.5; if (!shroomCv) { shroomCv = document.createElement('canvas'); shroomCv.width = W * Q; shroomCv.height = H * Q; }
+  const k = shroomCv.getContext('2d'), u = Math.min(1, t / 1.5), up = 1 - (1 - u) * (1 - u) * (1 - u), cool = Math.min(1, Math.max(0, (t - .9) / 2)), cy = -60 - 255 * up - t * 6, cr = 62 + 92 * up + t * 4;
+  k.setTransform(Q, 0, 0, Q, 0, 0); k.clearRect(0, 0, W, H); k.translate(W / 2, H - 60);
+  const tone = (a, b) => mix(a, b, cool), dark = tone('#a5382a', '#4a3645'), mid = tone('#ff7a2e', '#8d6a68'), lite = tone('#ffd45e', '#d9b59a'), hot = tone('#fff6cf', '#ffb35c');
+  const cap = []; for (let i = 0; i < 11; i++) { const a = Math.PI + i / 10 * Math.PI, w = Math.sin(t * 1.7 + i * 2) * 4; cap.push([Math.cos(a) * cr * .82, cy + Math.sin(a) * cr * .5 + w, cr * (.32 + hash(i + 4) * .1)]); } for (let i = 0; i < 5; i++) cap.push([(i - 2) * cr * .36, cy - cr * .12, cr * .42]);
+  const skirt = []; for (let i = 0; i < 9; i++) skirt.push([(i - 4) / 4 * cr * .92, cy + cr * .2 + Math.sin(i * 2.4 + t * 2) * 4, cr * .2]);
+  const stem = [], n = 12; for (let i = 0; i <= n; i++) { const q = i / n, yy = q * (cy + cr * .1); stem.push([Math.sin(q * 7 - t * 2.2) * 6, yy, 30 + 34 * (1 - q) * (1 - q) + 16 * q * q + hash(i) * 7]); }
+  const foot = []; for (let i = 0; i < 15; i++) { const d = (i - 7) / 7, q = 1 - Math.abs(d); foot.push([d * (60 + 125 * up), 10 - q * 16 - hash(i + 9) * 9 + Math.sin(t * 2 + i) * 2, 15 + 24 * q + hash(i) * 9]); }
+  const layer = (L, f, g, dx, dy, sc) => { k.fillStyle = f; for (const [a, b, r] of L) { k.beginPath(); k.arc(a + dx, b + dy, Math.max(1, r * sc + g), 0, TAU); k.fill(); } };
+  const band = (L, f, dx, sc) => { k.fillStyle = f; k.beginPath(); L.forEach(([a, b, r], i) => k.lineTo(a + dx - r * sc, b)); for (let i = L.length - 1; i >= 0; i--) k.lineTo(L[i][0] + dx + L[i][2] * sc, L[i][1]); k.closePath(); k.fill(); }; // glatter Streifen entlang des Stiels
+  layer(foot, dark, 6, 0, 0, 1); layer(foot, mid, 0, 0, 0, 1); layer(foot, lite, 0, -3, -7, .62);
+  layer(stem, dark, 6, 0, 0, 1); layer(stem, mid, 0, 0, 0, 1); band(stem, lite, -5, .62); band(stem.slice(2), hot, -7, .24);
+  layer(skirt, dark, 6, 0, 0, 1); layer(skirt, mid, 0, 0, 0, 1);
+  k.strokeStyle = lite; k.lineWidth = 9; k.globalAlpha = .55 * (1 - cool * .5); k.beginPath(); k.ellipse(0, cy * .52, 78 * up + 20, 15 * up + 4, 0, 0, TAU); k.stroke(); k.globalAlpha = 1; // Ring um den Stiel
+  layer(cap, dark, 7, 0, 0, 1); layer(cap, mid, 0, 0, 0, 1); layer(cap, lite, 0, -7, -9, .68);
+  layer([[-cr * .42, cy - cr * .34, cr * .26], [-cr * .14, cy - cr * .44, cr * .24], [-cr * .66, cy - cr * .12, cr * .15], [cr * .3, cy - cr * .36, cr * .13]], hot, 0, 0, 0, 1);
+  k.strokeStyle = mid; k.lineWidth = 5; k.lineCap = 'round'; for (const [a, b, q] of [[.34, -.02, .2], [-.24, .04, .17], [.66, -.1, .13], [.06, -.2, .15]]) { k.beginPath(); k.arc(cr * a, cy + cr * b, cr * q, .5, 2.5); k.stroke(); } // Wolkenfalten
+  c.globalAlpha = Math.min(1, t * 9) * Math.min(1, (l - t) / 1.1); const g = c.createRadialGradient(x, y + cy, 20, x, y + cy, 420); g.addColorStop(0, '#ffb35c' + (cool < .5 ? '90' : '48')); g.addColorStop(1, '#ffb35c00'); disc(c, x, y + cy, 420, g); c.drawImage(shroomCv, x - W / 2, y - H + 60, W, H);
+}
+function drawAlarm(c, W, H, left, dur, calm, top) { // Warnung auf dem ganzen Bildschirm, solange die Nuke fliegt
+  const t = dur - left, a = Math.min(1, t * 6) * Math.min(1, left * 3), p = calm ? .6 : .5 + .5 * Math.sin(t * 8), s = Math.min(W, H) * .15, pop = calm ? 1 : 1 + .5 * Math.max(0, 1 - t * 5) + p * .05, y = top + s * 1.05;
+  c.save(); c.globalAlpha = a; const q = c.createRadialGradient(W / 2, H / 2, Math.min(W, H) * .3, W / 2, H / 2, Math.max(W, H) * .62); q.addColorStop(0, '#e8202000'); q.addColorStop(1, `rgba(232,32,32,${.3 + p * .3})`); c.fillStyle = q; c.fillRect(0, 0, W, H);
+  c.translate(W / 2, y); c.save(); c.scale(pop, pop); disc(c, 0, 0, s + 6, '#2b1c30'); disc(c, 0, 0, s, '#ffd13f'); disc(c, 0, 0, s * .88, '#2b1c30'); disc(c, 0, 0, s * .84, '#ffd13f'); drawTrefoil(c, s * .74, '#2b1c30'); c.restore(); c.restore();
 }
 
 const wav = (x, s, i) => Math.sin(x * .004 * s + i * 2.1) * 60 + Math.sin(x * .0093 * s + i) * 26 + Math.sin(x * .021 * s) * 9;
@@ -199,5 +249,8 @@ const ICON = [
   I('<path d="M18 2L7 17h7l-3 13L25 12h-8Z" fill="#ffc42b" stroke="#a86408" stroke-width="1.8" stroke-linejoin="round"/>'),
   I('<path d="M4 11h19l-5-6M28 21H9l5 6" fill="none" stroke="#7b46e0" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>'),
   I('<circle cx="16" cy="16" r="12.500" fill="#a9a2b8"/><circle cx="11" cy="12" r="3.400" fill="#857d96"/><circle cx="20" cy="19" r="4.400" fill="#857d96"/><circle cx="20" cy="9" r="2" fill="#857d96"/>'),
-  I('<path d="M12 0h8l2 26H10Z" fill="#ffd13f"/><path d="M14.500 0h3l1 26h-5Z" fill="#fff"/><ellipse cx="16" cy="27" rx="12" ry="3.600" fill="#ff7a2e"/>')
+  I('<path d="M12 0h8l2 26H10Z" fill="#ffd13f"/><path d="M14.500 0h3l1 26h-5Z" fill="#fff"/><ellipse cx="16" cy="27" rx="12" ry="3.600" fill="#ff7a2e"/>'),
+  I('<circle cx="16" cy="16" r="10.500" fill="#fff8" stroke="#2b1c30" stroke-width="2.800"/><path d="M16 1v9M16 22v9M1 16h9M22 16h9" stroke="#2b1c30" stroke-width="2.800" stroke-linecap="round"/><circle cx="16" cy="16" r="2.800" fill="#e8384a"/>'),
+  I('<path d="M2 9Q14 3 26 7Q31 9 29 12Q20 16 7 13Z" fill="#f0503f"/><path d="M3 9L1 3h4l5 4Z" fill="#b02f2b"/><path d="M13 11h9l-6 6h-6Z" fill="#ffc42b"/>' + ball(8, 25, 3.6) + ball(17, 27, 3.6) + ball(25, 22, 3.6)),
+  I('<circle cx="16" cy="16" r="14.500" fill="#2b1c30"/><circle cx="16" cy="16" r="12.600" fill="#ffd13f"/>' + '<path d="M21.5 6.5A11 11 0 0 1 27.0 16.0L19.5 16.0A3.5 3.5 0 0 0 17.8 13.0ZM21.5 25.5A11 11 0 0 1 10.5 25.5L14.2 19.0A3.5 3.5 0 0 0 17.8 19.0ZM5.0 16.0A11 11 0 0 1 10.5 6.5L14.2 13.0A3.5 3.5 0 0 0 12.5 16.0Z" fill="#2b1c30"/><circle cx="16" cy="16" r="2.2" fill="#2b1c30"/>')
 ];
