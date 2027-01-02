@@ -39,6 +39,7 @@
   <section id="menu">
     <h1>Kettenkrach</h1>
     <div class="card" id="home">
+      <button class="big hot" id="bNeu" hidden>Neue Version laden</button>
       <button id="bShop"><span class="lv" id="sL">1</span><span class="mid"><b>Werkstatt</b><u><s id="sB"></s></u></span><span class="nut"><svg viewBox="0 0 24 24"><path d="M12 1.500l9 5.200v10.600l-9 5.200-9-5.200V6.700Z" fill="#7d8b97"/><circle cx="12" cy="12" r="4.200" fill="#fff4dd"/></svg><b id="sS">0</b></span></button>
       <label for="nm">Dein Name</label><div class="row" id="nmr"><input id="nm" maxlength="14" autocomplete="off" placeholder="Name eintippen"><button class="big calm" id="bHelp" aria-label="So geht's">?</button></div>
       <div id="kinds" role="radiogroup" aria-label="Dein Panzer"></div>
@@ -100,7 +101,7 @@
       <button class="big hot" data-home>Alles klar</button>
     </div>
   </section>
-  <section id="end" class="over" hidden><div class="card"><h2 id="eT"></h2><ol id="eL"></ol><div id="eX" hidden><b id="xT"></b><u><s id="xB"></s></u><small id="xG"></small><small id="xN"></small></div><p id="eM" class="msg"></p><button class="big hot" id="bAgain">Revanche</button><button class="big calm" id="bOut">Zum Menü</button></div></section>
+  <section id="end" class="over" hidden><div class="card"><h2 id="eT"></h2><ol id="eL"></ol><div id="eX" hidden><b id="xT"></b><u><s id="xB"></s></u><small id="xG"></small><small id="xN"></small></div><p id="eM" class="msg"></p><div id="endB"><button class="big" id="bBest" hidden></button><button class="big hot" id="bAgain">Revanche</button><button class="big calm" id="bOut">Zum Menü</button></div></div></section>
   <section id="pause" class="over" hidden><div class="card"><header><h2>Pause</h2><button class="x" data-close aria-label="Schließen">×</button></header><p class="msg" id="pMsg"></p><button class="big" id="bSnd"></button><button class="big calm" id="bQuit">Spiel verlassen</button></div></section>
 </main>
 <script>

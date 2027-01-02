@@ -50,7 +50,7 @@ const nameOf = i => g.seats[i].nm, active = () => S.act, idle = () => S && S.pha
 const isMine = i => mode !== 'demo' && !g.seats[i].bot && (mode === 'local' || g.seats[i].p === me.p);
 const myTurn = () => idle() && isMine(active()) && sentTurn !== done;
 function begin(ng, nlog = [], m = mode) {
-  g = ng; log = nlog.slice(); done = 0; mode = m; S = E.create(g); for (const k in trails) delete trails[k]; rec = null; freeze = slow = 0; sentTurn = -1; aimTurn = -1; overShown = false; botPlan = null; FX = []; TXT = []; kick = []; gone.clear();
+  g = ng; log = nlog.slice(); done = 0; mode = m; S = E.create(g); for (const k in trails) delete trails[k]; rec = null; freeze = slow = 0; sentTurn = -1; aimTurn = -1; overShown = false; botPlan = null; rp = best = null; $('panel').classList.remove('rp'); FX = []; TXT = []; kick = []; gone.clear();
   while (done < log.length - 1 && S.phase !== 'over') { E.act(S, log[done++]); E.finish(S); }
   cam.wide = false; cam.tz = baseZ(); const T = S.tanks[S.act]; look(T.x, T.y - lift());
   if (mode !== 'demo') { show(null); $('hud').hidden = $('panel').hidden = false; $('end').hidden = true; setTimeout(size, 0); }
@@ -129,7 +129,7 @@ function bot() {
   if (performance.now() > botPlan.at) { const s = botPlan.s; botPlan = null; commit(s); }
 }
 let leftGame = null, lostToast = 0, seatAt = 0; addEventListener('pagehide', () => { if (net) { seatAt = Date.now(); LS('seat', { c: code, p: me.p, t: 0, j: joinedAt }); } });
-setInterval(() => { if (mode === 'local' || mode === 'demo') { if (!document.hidden || mode === 'local') bot(); } else if (document.hidden && S) { if (S.phase === 'run') E.finish(S); newTurn(); pump(); } netTick(); if (!$('home').hidden) openUI(); }, 200);
+setInterval(() => { if (rp && document.hidden) stopReplay(); if (mode === 'local' || mode === 'demo') { if (!document.hidden || mode === 'local') bot(); } else if (document.hidden && S) { if (S.phase === 'run') E.finish(S); newTurn(); pump(); } netTick(); if (!$('home').hidden) openUI(); }, 200);
 document.addEventListener('visibilitychange', () => { lastT = 0; });
 
 async function enter(c, create) {
@@ -158,7 +158,7 @@ function demo() { mode = 'demo'; const seats = []; for (let i = 0; i < 4; i++) s
 const NOPE = 'Online geht hier nur, wenn du bei Claude angemeldet und zu dieser Seite eingeladen bist. An einem Handy kannst du sofort spielen.';
 const msg = t => { $('netmsg').textContent = t; }, busy = b => { $('bNew').disabled = $('bJoin').disabled = b; };
 function show(id) { $('menu').hidden = !id; for (const k of ['home', 'setup', 'lobby', 'help', 'shop', 'arms']) $(k).hidden = k !== id; if (id === 'home') lvUI(); }
-function home() { $('hud').hidden = $('panel').hidden = $('end').hidden = $('pause').hidden = true; weapClose(); $('toast').classList.remove('on'); show('home'); backUI(); demo(); }
+function home() { rp = null; $('panel').classList.remove('rp'); $('hud').hidden = $('panel').hidden = $('end').hidden = $('pause').hidden = true; weapClose(); $('toast').classList.remove('on'); show('home'); backUI(); demo(); }
 function backUI() { const r = SS('room'), b = $('back'); b.replaceChildren(); if (r && /^[A-Z]{4}$/.test(r.c)) { const x = document.createElement('button'); x.textContent = 'Zurück in Raum ' + r.c; x.onclick = () => enter(r.c, r.create); b.append(x); } }
 let openKey = ''; function openUI() { const l = Net.openGames().slice(0, 3), k = JSON.stringify(l) + Net.state(); if (k === openKey) return; openKey = k; if (Net.state() === 'none') msg(NOPE); $('open').replaceChildren(...l.map(o => { const b = document.createElement('button'); b.textContent = `Raum ${o.c} von ${o.nm || 'jemandem'} (${o.n})`; b.onclick = () => enter(o.c, false); return b; })); }
 function tankIcon(kind, col, o = {}, w = 66) { const c = document.createElement('canvas'); c.width = w * 2; c.height = 104; const k = c.getContext('2d'); k.scale(1.9, 1.9); k.translate(31, 50); drawTank(k, kind, COL[col], 25, { t: 1, ...o }); return c; }
@@ -194,7 +194,7 @@ let hk = '';
 function hudUI() {
   if (mode === 'demo') return; const i = active(), my = myTurn(), left = Math.max(0, Math.ceil(TURN - (Date.now() - turnAt) / 1000)), run = S.phase === 'run';
   const k = [i, my, run, S.wind, aim.a, aim.p, aim.fuel, mode === 'net' ? left : 0, sentTurn, S.phase].join(); if (k === hk) return; hk = k;
-  $('who').textContent = g.tr ? 'Übungsplatz' : S.phase === 'over' ? 'Vorbei' : my ? (mode === 'net' ? 'Du bist dran' : nameOf(i)) : nameOf(i); $('who').style.color = COL[i][1];
+  $('who').textContent = rp ? 'Wiederholung' : g.tr ? 'Übungsplatz' : S.phase === 'over' ? 'Vorbei' : my ? (mode === 'net' ? 'Du bist dran' : nameOf(i)) : nameOf(i); $('who').style.color = COL[i][1];
   $('wind').querySelector('b').textContent = Math.abs(S.wind); $('wind').querySelector('svg').style.cssText = `transform:scaleX(${S.wind < 0 ? -1 : 1});opacity:${S.wind ? 1 : .25}`;
   $('clock').hidden = mode !== 'net' || !idle(); $('clock').textContent = left; $('clock').classList.toggle('low', left <= 10);
   $('panel').classList.toggle('off', !my); $('emo').hidden = mode !== 'net' || my || S.phase === 'over' || !g.seats.some(s => s.p === me.p); $('vAng').textContent = (aim.a <= 90 ? aim.a : 180 - aim.a) + '°'; $('vPow').textContent = aim.p; $('fuelBar').style.width = aim.fuel / S.tanks[i].fuel * 100 + '%';
@@ -204,7 +204,7 @@ function endUI() {
   $('eT').textContent = win < 0 ? 'Unentschieden!' : g.tm ? (win ? 'Team Frost gewinnt!' : 'Team Glut gewinnt!') : nm(S.tanks.find(T => T.team === win).i) + ' gewinnt!';
   const l = S.tanks.slice().sort((a, b) => (b.team === win) - (a.team === win) || (b.out || 1e9) - (a.out || 1e9) || b.dmg - a.dmg);
   $('eL').replaceChildren(...l.map(T => { const li = document.createElement('li'), s = document.createElement('span'), d = document.createElement('small'); s.textContent = nm(T.i); d.textContent = `${T.dmg} Schaden, ${T.kills} erledigt`; li.append(tankIcon(g.seats[T.i].sp, T.i, { hat: g.seats[T.i].h, u: g.seats[T.i].u }), s, d); return li; }));
-  $('end').hidden = false; $('pause').hidden = true; [0, 1, 2, 3].forEach(i => tone((mineWin ? [392, 494, 587, 784] : [392, 370, 330, 262])[i], (mineWin ? [392, 494, 587, 784] : [392, 370, 330, 262])[i], .24, 'triangle', .2, i * .13)); endHost(); rewardUI();
+  $('end').hidden = false; $('pause').hidden = true; [0, 1, 2, 3].forEach(i => tone((mineWin ? [392, 494, 587, 784] : [392, 370, 330, 262])[i], (mineWin ? [392, 494, 587, 784] : [392, 370, 330, 262])[i], .24, 'triangle', .2, i * .13)); endHost(); rewardUI(); bestUI();
 }
 
 // ---------- Level und Werkstatt ----------
@@ -254,13 +254,13 @@ $('bGo').onclick = startLocal; $('bRange').onclick = () => startRange(); $('bSta
 for (const b of document.querySelectorAll('[data-home]')) b.onclick = () => show('home'); for (const b of document.querySelectorAll('[data-close]')) b.onclick = closeOver;
 for (const id of ['weap', 'pause']) $(id).onclick = e => { if (e.target === $(id)) closeOver(); };
 $('bWeap').onclick = () => { if (myTurn()) { weapUI(); $('weap').hidden = false; } }; $('bFire').onclick = () => { if (mode === 'net' && Date.now() - turnAt < 700) return; fire(); };
-$('bMenu').onclick = () => { $('pMsg').textContent = mode === 'net' ? `Raum ${code}. Das Spiel läuft weiter, während das Menü offen ist.` : g.tr ? 'Übungsplatz: alle Waffen, unbegrenzte Munition, keine Punkte. Getroffene Ziele kommen woanders wieder.' : `Karte: ${E.MAPS[g.map].name}, Runde ${S.round}`; $('pause').hidden = false; };
+$('bMenu').onclick = () => { if (rp) return stopReplay(); $('pMsg').textContent = mode === 'net' ? `Raum ${code}. Das Spiel läuft weiter, während das Menü offen ist.` : g.tr ? 'Übungsplatz: alle Waffen, unbegrenzte Munition, keine Punkte. Getroffene Ziele kommen woanders wieder.' : `Karte: ${E.MAPS[g.map].name}, Runde ${S.round}`; $('pause').hidden = false; };
 const snd = () => { $('bSnd').textContent = mute ? 'Ton ist aus' : 'Ton ist an'; }; snd(); $('bSnd').onclick = () => { mute = !mute; LS('mute', mute); wake(); snd(); };
 const out = () => { if (net) leave(); else home(); }; $('bQuit').onclick = out; $('bOut').onclick = out;
 $('bAgain').onclick = () => { if (mode === 'net') startNet(); else startLocal(); };
 $('bZoom').onclick = () => { cam.wide = !cam.wide; cam.tz = baseZ(); if (!cam.wide) { const T = S.tanks[S.act]; look(T.x, T.y - lift()); } else look(S.W / 2, 700); };
 if (Net.inClaude) { $('share').innerHTML = '<claude-share></claude-share>'; } else {
-  const b = document.createElement('button'); b.className = 'big'; b.textContent = 'Link teilen'; b.onclick = async () => { const url = location.href.split('#')[0] + '#' + code; try { if (navigator.share) await navigator.share({ title: 'Kettenkrach', text: 'Spiel mit! Raum ' + code, url }); else { await navigator.clipboard.writeText(url); b.textContent = 'Link kopiert'; } } catch (e) {} }; $('share').append(b);
+  const b = document.createElement('button'); b.className = 'big'; b.textContent = 'Link teilen'; b.onclick = async () => { const url = location.origin + location.pathname + '#' + code; try { if (navigator.share) await navigator.share({ title: 'Kettenkrach', text: 'Spiel mit! Raum ' + code, url }); else { await navigator.clipboard.writeText(url); b.textContent = 'Link kopiert'; } } catch (e) {} }; $('share').append(b);
 }
 
 // ---------- Eingabe ----------
@@ -298,6 +298,7 @@ const tankPos = () => ({ x: sx(aim.x), y: sy(gyf(aim.x) - 21) });
 function setAim(x, y) { const t = tankPos(), dx = x - t.x, dy = t.y - y, l = Math.hypot(dx, dy); if (l < 24) return; let a = Math.round(Math.atan2(dy, dx) * 180 / Math.PI); if (a < -90) a += 360; aim.a = E.clamp(a, -45, 225); aim.p = Math.round(E.clamp((l - 30) / reach() , 5, 100)); change(); }
 const toMini = x => { const m = mini(); cam.wide = false; cam.tz = baseZ(); const w = E.clamp((x - m.x) / m.w, 0, 1) * S.W; look(w, E.gy(S, w) - lift()); };
 cv.onpointerdown = e => {
+  if (rp) return stopReplay();
   if (mode === 'demo') return; const r = cv.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top; try { cv.setPointerCapture(e.pointerId); } catch (_) {} ptr.set(e.pointerId, { x, y });
   if (ptr.size === 2) { const [a, b] = [...ptr.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), z: cam.tz, mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2 }; grip = null; return; }
   if (ptr.size > 2) return; const m = mini(); if (x > m.x && x < m.x + m.w && y > m.y - 4 && y < m.y + m.h + 6) { grip = 'mini'; return toMini(x); }
@@ -378,6 +379,22 @@ function events() {
   }
   S.ev = [];
 }
+// ---------- Wiederholung: der Zug mit dem meisten Schaden, aus dem Zugprotokoll neu gerechnet ----------
+let rp = null, best = null;
+function findBest() {
+  const Q = E.create(g); let b = null;
+  for (let n = 0; n < log.length && Q.phase === 'aim'; n++) { const A = Q.tanks[Q.act], foe = T => T.team !== A.team, hp = Q.tanks.map(T => T.hp), k = Q.tanks.filter(T => foe(T) && T.alive).length; E.act(Q, log[n]); E.finish(Q);
+    const d = Q.tanks.reduce((s, T, i) => s + (foe(T) ? Math.max(0, hp[i] - T.hp) : 0), 0), ko = k - Q.tanks.filter(T => foe(T) && T.alive).length; if (!b || d + ko * 15 >= b.v) b = { v: d + ko * 15, n, d, i: A.i }; }
+  return b && b.d >= 20 ? b : null;
+}
+function startReplay() {
+  if (!best || rp || S.phase !== 'over') return; const mk = () => { const Q = E.create(g); for (let n = 0; n < best.n; n++) { E.act(Q, log[n]); E.finish(Q); } E.act(Q, log[best.n]); return Q; };
+  const P = mk(), foe = P.tanks[P.act].team; let hit = 0; while (P.phase === 'run' && !hit) { P.ev = []; E.step(P); if (P.ev.some(e => e.e === 'hurt' && P.tanks[e.i].team !== foe)) hit = P.t; }
+  rp = { S, hit, wait: .9 }; S = mk(); FX = []; TXT = []; acc = freeze = slow = alarm = cloud = 0; hold = 0; rec = null; feat = { turn: -1 }; $('panel').classList.add('rp'); $('end').hidden = true; const T = S.tanks[S.act]; cam.wide = false; cam.tz = baseZ(); look(T.x, T.y - lift()); toast('Wiederholung', 1300);
+}
+function stopReplay() { if (!rp) return; S = rp.S; rp = null; feat = { turn: -1 }; $('panel').classList.remove('rp'); FX = []; TXT = []; freeze = slow = alarm = cloud = blink = 0; cam.tz = baseZ(); $('end').hidden = false; }
+function bestUI() { best = g.tr ? null : findBest(); $('bBest').hidden = !best; if (best) { const s = document.createElement('span'); s.textContent = `: ${nameOf(best.i)}, ${best.d} Schaden`; $('bBest').replaceChildren('Bester Schuss', s); } }
+$('bBest').onclick = startReplay;
 let feat = { turn: -1 }, alarm = 0, cloud = 0, hold = 0, blink = 0, freeze = 0, slow = 0, rec = null; const flash = [], trails = {}, squash = [], fell = [];
 
 function draw(dt) {
@@ -476,15 +493,25 @@ function frame(now) {
   requestAnimationFrame(frame); if (!S) return; const dt = lastT ? Math.min(.05, (now - lastT) / 1000) : .016; lastT = now; T0 += dt;
   if (mode !== 'demo') driving(dt);
   if (S.phase === 'aim') { newTurn(); pump(); }
-  if (S.phase === 'run') {
+  if (rp && rp.wait > 0) rp.wait -= dt;
+  else if (S.phase === 'run') {
+    if (rp) { const d = rp.hit - S.t; slow = rp.hit && d < 26 && d > -14 ? .1 : 0; } // Zeitlupe rund um den Treffer
     if (freeze > 0) { freeze -= dt; acc = 0; } else { slow = Math.max(0, slow - dt); acc += dt * 60 * 1.1 * (slow > 0 ? .32 : 1); } while (acc >= 1 && S.phase === 'run') { acc--; E.step(S); if (rec) { if (!S.shots.includes(rec.s)) rec = null; else if (S.t % 3 === 0 && rec.pts.length < 260) rec.pts.push([rec.s.x, rec.s.y]); } for (const s of S.shots) { (s.tr = s.tr || []).push(s.x, s.y); if (s.tr.length > 36) s.tr.splice(0, 2); } events(); if (freeze > 0) break; } hold -= dt;
     if (hold <= 0 && S.shots.length && mode !== 'demo' && grip !== 'pan') { const s = S.shots[S.shots.length >> 1]; look(s.x, Math.min(s.y, E.gy(S, s.x) - 60) + 30); }
   } else if (S.ev.length) events();
+  if (rp && S.phase !== 'run') stopReplay();
   if (S.phase === 'over') { overAt += dt; if (mode === 'demo') { if (overAt > 3) { overAt = 0; demo(); } } else if (overAt > 1 && !overShown) endUI(); else if (overShown && mode === 'net' && !$('end').hidden) endHost(); } else overAt = 0;
   if (mode === 'demo') { cam.tz = Math.max(.42, VW / 1250); if (!S.shots.length && !(hold > 0)) look(S.tanks[S.act].x, 0); cam.ty = 760 + (VH > VW ? 90 : 0); if (VH > VW) cam.ty = 1030 - VH / 2 / cam.tz + VH * .36 / cam.tz; }
   const demoY = cam.ty; camStep(dt); if (mode === 'demo') cam.y = demoY; hudUI(); draw(dt);
 }
 kindsUI(); optsUI(); size(); home(); requestAnimationFrame(frame);
+// Neue Version? version.txt wird am Zwischenspeicher vorbei gelesen
+const BUILD = '/*VERSION*/'; let askedAt = 0;
+async function checkVersion() {
+  if (Net.inClaude || document.hidden || Date.now() - askedAt < 60000) return; askedAt = Date.now();
+  try { const r = await fetch('version.txt?' + Date.now(), { cache: 'no-store' }); if (!r.ok) return; const v = (await r.text()).trim(); if (!/^[0-9a-f]{10}$/.test(v) || v === BUILD || location.search === '?v=' + v) return; $('bNeu').hidden = false; $('bNeu').onclick = () => location.replace(location.pathname + '?v=' + v + location.hash); } catch (e) {}
+}
+checkVersion(); setInterval(checkVersion, 60000); document.addEventListener('visibilitychange', checkVersion);
 const invite = location.hash.slice(1).toUpperCase(); if (/^[A-Z]{4}$/.test(invite)) { $('code').value = invite; msg('Du wurdest in Raum ' + invite + ' eingeladen. Tippe auf Beitreten.'); }
 Net.onState(() => { openKey = ''; });
 }
